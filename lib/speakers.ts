@@ -110,8 +110,11 @@ function parseSpeakerDoc(id: string, data: Record<string, unknown>): SpeakerReco
 
 const loadSpeakersFromFirestore = unstable_cache(
     async (): Promise<SpeakerRecord[]> => {
-        const snapshot = await getDb().collection('speakers').orderBy('order').get();
+        // Sorted in memory (not orderBy) so a document without `order` still shows up, just last.
+        const snapshot = await getDb().collection('speakers').get();
+        const orderOf = (data: Record<string, unknown>) => (typeof data.order === 'number' ? data.order : Infinity);
         return snapshot.docs
+            .sort((a, b) => orderOf(a.data()) - orderOf(b.data()) || a.id.localeCompare(b.id))
             .map((doc) => parseSpeakerDoc(doc.id, doc.data()))
             .filter((speaker): speaker is SpeakerRecord => speaker !== null);
     },
