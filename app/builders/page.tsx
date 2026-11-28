@@ -24,7 +24,7 @@ const talk = `{
     {
       "name": "Ana Anić",
       "company": "Firma d.o.o.",
-      "photoUrl": "${BASE_URL}/speaker-photos/2026/ana-anic.jpg"
+      "photoUrl": "${BASE_URL}/api/speaker-photos/ana-anic?v=1795873451827"
     }
   ]
 }`;

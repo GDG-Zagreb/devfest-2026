@@ -45,7 +45,7 @@ npm run type-check:watch  # Run type checking in watch mode
 │   ├── speakers.json  # Current year speakers database
 │   └── archive/       # Past editions: speakers.json + enter.json/shift.json per year
 ├── lib/               # Utility functions
-└── public/            # Static assets (speaker-photos/<year>/ holds speaker photos)
+└── public/            # Static assets (speaker-photos/<year>/ holds archive speaker photos; 2026 photos are in Firestore)
 ```
 
 ## 📊 Data Architecture
