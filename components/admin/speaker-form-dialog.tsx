@@ -8,6 +8,7 @@ import type { AdminSpeaker, SpeakerInput } from '@/app/admin/actions';
 import { preparePhoto, type PreparedPhoto } from '@/components/admin/resize-photo';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { SPEAKER_TYPES } from '@/lib/speaker-constants';
 import { cn } from '@/lib/utils';
 
 export type SpeakerFormTarget = { mode: 'create' } | { mode: 'edit'; speaker: AdminSpeaker };
@@ -86,7 +87,7 @@ function SpeakerForm({ target, onClose, onSave, onLoadPhoto }: Omit<Props, 'targ
     const editing = target.mode === 'edit' ? target.speaker : null;
     const [values, setValues] = useState({
         speakerName: editing?.speakerName ?? '',
-        type: editing?.type === 'Workshop' ? 'Workshop' : 'Talk',
+        type: (SPEAKER_TYPES as readonly string[]).includes(editing?.type ?? '') ? (editing?.type as string) : 'Talk',
         speakerInfo: editing?.speakerInfo ?? '',
         company: editing?.company ?? '',
         name: editing?.title ?? '',
@@ -255,8 +256,9 @@ function SpeakerForm({ target, onClose, onSave, onLoadPhoto }: Omit<Props, 'targ
                             <div className='grid gap-4 sm:grid-cols-[9rem_1fr]'>
                                 <Field label='Type'>
                                     <select className={inputClass} value={values.type} onChange={set('type')}>
-                                        <option>Talk</option>
-                                        <option>Workshop</option>
+                                        {SPEAKER_TYPES.map((type) => (
+                                            <option key={type}>{type}</option>
+                                        ))}
                                     </select>
                                 </Field>
                                 <Field label='Title' counter={`${values.name.length}/200`}>

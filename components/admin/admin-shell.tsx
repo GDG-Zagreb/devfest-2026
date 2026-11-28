@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 
 import {
@@ -19,17 +21,44 @@ import {
     type TimetableAdminData,
     type TimetablePatch,
 } from '@/app/admin/timetable-actions';
-import type { StageNames } from '@/lib/timetable-constants';
-import { SpeakersTable } from '@/components/admin/speakers-table';
-import { TimetableTable } from '@/components/admin/timetable-table';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getFirebaseAuth } from '@/lib/firebase-client';
+import type { StageNames } from '@/lib/timetable-constants';
+import { cn } from '@/lib/utils';
 
 type Session = { state: 'loading' } | { state: 'signed-out' } | { state: 'signed-in'; user: User };
 
-/** Sign-in gate plus the speaker list. The server re-checks the allowlist on every call. */
-export function AdminApp() {
+/** What the admin pages (/admin/speakers, /admin/agenda) get from the shell. Every handler resolves to an error message or null. */
+export type AdminContextValue = {
+    speakers: AdminSpeaker[];
+    timetable: TimetableAdminData;
+    refresh: () => Promise<void>;
+    updateSpeakerFlags: (id: string, patch: SpeakerPatch) => Promise<string | null>;
+    saveSpeakerDetails: (id: string | null, input: SpeakerInput) => Promise<string | null>;
+    loadPhoto: (id: string) => Promise<string | null>;
+    updateItem: (id: string, patch: TimetablePatch) => Promise<string | null>;
+    updateStages: (names: StageNames) => Promise<string | null>;
+};
+
+const AdminContext = createContext<AdminContextValue | null>(null);
+
+export function useAdmin(): AdminContextValue {
+    const value = useContext(AdminContext);
+    if (!value) throw new Error('useAdmin must be used inside <AdminShell>.');
+    return value;
+}
+
+const NAV = [
+    { href: '/admin/speakers', label: 'Speakers' },
+    { href: '/admin/agenda', label: 'Agenda' },
+];
+
+/**
+ * Layout of every /admin page: sign-in gate, the loaded data and the section navigation. It lives in the layout,
+ * so moving between Speakers and Agenda keeps the session and the data. The server re-checks the allowlist on every call.
+ */
+export function AdminShell({ children }: { children: ReactNode }) {
+    const pathname = usePathname();
     const [session, setSession] = useState<Session>({ state: 'loading' });
     const [speakers, setSpeakers] = useState<AdminSpeaker[] | null>(null);
     const [timetable, setTimetable] = useState<TimetableAdminData | null>(null);
@@ -142,15 +171,19 @@ export function AdminApp() {
         [user]
     );
 
+    const ready = speakers && timetable && !denied;
+
+    const value: AdminContextValue | null = ready
+        ? { speakers, timetable, refresh: load, updateSpeakerFlags: update, saveSpeakerDetails: save, loadPhoto, updateItem, updateStages }
+        : null;
+
     return (
         <section className='container mx-auto px-4 py-16'>
             <div className='mx-auto max-w-5xl'>
                 <div className='flex flex-wrap items-center justify-between gap-4'>
                     <div>
                         <h1 className='text-3xl font-bold'>Organizer admin</h1>
-                        <p className='mt-1 text-sm text-muted-foreground'>
-                            Publish speakers and the agenda without a deploy.
-                        </p>
+                        <p className='mt-1 text-sm text-muted-foreground'>Publish speakers and the agenda without a deploy.</p>
                     </div>
                     {user && (
                         <div className='flex items-center gap-3 text-sm'>
@@ -183,22 +216,28 @@ export function AdminApp() {
                         <p className='text-muted-foreground'>Loading…</p>
                     )}
 
-                    {speakers && timetable && !denied && (
-                        <Tabs defaultValue='speakers'>
-                            <TabsList className='mb-4'>
-                                <TabsTrigger value='speakers'>Speakers</TabsTrigger>
-                                <TabsTrigger value='timetable'>Agenda</TabsTrigger>
-                            </TabsList>
-                            <TabsContent value='speakers'>
-                                <SpeakersTable speakers={speakers} onUpdate={update} onSave={save} onLoadPhoto={loadPhoto} onRefresh={load} />
-                            </TabsContent>
-                            <TabsContent value='timetable'>
-                                <TimetableTable
-                                    data={timetable}
-                                    speakers={speakers.map((speaker) => ({ name: speaker.speakerName, status: speaker.status }))}
-                                    onUpdate={updateItem} onUpdateStages={updateStages} onRefresh={load} />
-                            </TabsContent>
-                        </Tabs>
+                    {value && (
+                        <>
+                            <nav aria-label='Admin sections' className='mb-4 inline-flex h-10 items-center rounded-md bg-muted p-1 text-muted-foreground'>
+                                {NAV.map((item) => {
+                                    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                                    return (
+                                        <Link
+                                            key={item.href}
+                                            href={item.href}
+                                            aria-current={active ? 'page' : undefined}
+                                            className={cn(
+                                                'inline-flex items-center rounded-sm px-4 py-1.5 text-sm font-medium transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                                                active && 'bg-background text-foreground shadow-xs'
+                                            )}
+                                        >
+                                            {item.label}
+                                        </Link>
+                                    );
+                                })}
+                            </nav>
+                            <AdminContext.Provider value={value}>{children}</AdminContext.Provider>
+                        </>
                     )}
                 </div>
 

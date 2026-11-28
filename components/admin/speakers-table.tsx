@@ -2,34 +2,18 @@
 
 import { useState } from 'react';
 
-import type { AdminSpeaker, SpeakerInput, SpeakerPatch, SpeakerStatus } from '@/app/admin/actions';
-import { ScheduleDialog } from '@/components/admin/schedule-dialog';
+import type { AdminSpeaker, SpeakerInput, SpeakerPatch } from '@/app/admin/actions';
+import { PublishStatusBadge } from '@/components/admin/publish-status-badge';
+import { VisibilityDialog } from '@/components/admin/visibility-dialog';
 import { SpeakerFormDialog, type SpeakerFormTarget } from '@/components/admin/speaker-form-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { MAX_FEATURED } from '@/lib/speaker-constants';
-import { cn } from '@/lib/utils';
 import { formatZagreb } from '@/lib/zagreb-time';
 
-const STATUS: Record<SpeakerStatus, { label: string; className: string }> = {
-    live: { label: 'Live', className: 'border-green-600/30 bg-green-600/10 text-green-700 dark:text-green-400' },
-    scheduled: { label: 'Scheduled', className: 'border-blue-600/30 bg-blue-600/10 text-blue-700 dark:text-blue-400' },
-    expired: { label: 'Expired', className: 'border-orange-600/30 bg-orange-600/10 text-orange-700 dark:text-orange-400' },
-    hidden: { label: 'Hidden', className: 'border-border bg-muted text-muted-foreground' },
-    invalid: { label: 'Check dates', className: 'border-destructive/40 bg-destructive/10 text-destructive' },
-};
-
-export function PublishStatusBadge({ status }: { status: SpeakerStatus }) {
-    const { label, className } = STATUS[status];
-    return <Badge className={cn('whitespace-nowrap', className)}>{label}</Badge>;
-}
-
-function scheduleSummary(speaker: AdminSpeaker): string {
-    const parts: string[] = [];
-    if (speaker.publishAt) parts.push(`from ${formatZagreb(speaker.publishAt)}`);
-    if (speaker.unpublishAt) parts.push(`until ${formatZagreb(speaker.unpublishAt)}`);
-    return parts.join(' ');
+/** "Reveals 1 Dec 2026, 09:00" under the badge of a speaker waiting for their reveal. */
+function revealNote(speaker: AdminSpeaker): string {
+    return speaker.status === 'scheduled' && speaker.publishAt ? `Reveals ${formatZagreb(speaker.publishAt)}` : '';
 }
 
 type Props = {
@@ -46,7 +30,7 @@ type Props = {
 export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefresh }: Props) {
     const [busyId, setBusyId] = useState<string | null>(null);
     const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
-    const [scheduling, setScheduling] = useState<AdminSpeaker | null>(null);
+    const [managing, setManaging] = useState<AdminSpeaker | null>(null);
     const [editing, setEditing] = useState<SpeakerFormTarget | null>(null);
 
     const featuredCount = speakers.filter((speaker) => speaker.isFeatured).length;
@@ -85,7 +69,9 @@ export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefre
                             <th scope='col' className='px-4 py-3'>Status</th>
                             <th scope='col' className='px-4 py-3'>Published</th>
                             <th scope='col' className='px-4 py-3'>Featured</th>
-                            <th scope='col' className='px-4 py-3'>Schedule</th>
+                            <th scope='col' className='px-4 py-3'>
+                                <span className='sr-only'>Visibility</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -116,6 +102,9 @@ export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefre
                                     </td>
                                     <td className='px-4 py-3'>
                                         <PublishStatusBadge status={speaker.status} />
+                                        {revealNote(speaker) && (
+                                            <div className='mt-1 max-w-[12rem] text-xs text-muted-foreground'>{revealNote(speaker)}</div>
+                                        )}
                                     </td>
                                     <td className='px-4 py-3'>
                                         <Switch
@@ -135,12 +124,9 @@ export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefre
                                         />
                                     </td>
                                     <td className='px-4 py-3'>
-                                        <Button variant='outline' size='sm' disabled={busy} onClick={() => setScheduling(speaker)}>
-                                            {speaker.publishAt || speaker.unpublishAt ? 'Edit' : 'Schedule'}
+                                        <Button variant='outline' size='sm' disabled={busy} onClick={() => setManaging(speaker)}>
+                                            Visibility
                                         </Button>
-                                        <div className='mt-1 max-w-[12rem] text-xs text-muted-foreground'>
-                                            {scheduleSummary(speaker)}
-                                        </div>
                                     </td>
                                 </tr>
                             );
@@ -151,9 +137,10 @@ export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefre
 
             <SpeakerFormDialog target={editing} onClose={() => setEditing(null)} onSave={onSave} onLoadPhoto={onLoadPhoto} />
 
-            <ScheduleDialog
-                speaker={scheduling}
-                onClose={() => setScheduling(null)}
+            <VisibilityDialog
+                speaker={managing}
+                featureBlocked={featuredCount >= MAX_FEATURED}
+                onClose={() => setManaging(null)}
                 onSave={(id, patch) => change(id, patch)}
             />
         </div>

@@ -5,7 +5,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 import { AdminError, guard, type ActionResult } from '@/lib/admin-auth';
 import { getDb } from '@/lib/firebase-admin';
-import { MAX_FEATURED, UPLOADED_PHOTO_PREFIX } from '@/lib/speaker-constants';
+import { MAX_FEATURED, SPEAKER_TYPES, UPLOADED_PHOTO_PREFIX } from '@/lib/speaker-constants';
 import { isLive, SPEAKERS_CACHE_TAG, validateSchedule, type SpeakerRecord } from '@/lib/speakers';
 
 /** Speaker actions. Auth (ID token + ADMIN_EMAILS allowlist) lives in lib/admin-auth.ts and runs in every action. */
@@ -176,8 +176,6 @@ export async function updateSpeaker(
     });
 }
 
-const SPEAKER_TYPES = ['Talk', 'Workshop'];
-
 // The browser resizes photos to ~900 px before sending (about 100-300 KB). Firestore documents are capped at
 // 1 MiB, so the server refuses anything bigger than this regardless of what the browser claims.
 const MAX_PHOTO_BYTES = 450_000;
@@ -239,7 +237,7 @@ function cleanInput(input: unknown): Omit<SpeakerInput, 'photo'> {
         if (required && !clean[key]) throw new AdminError(`${label} is required.`);
         if (clean[key].length > max) throw new AdminError(`${label} is too long (max ${max} characters).`);
     }
-    if (!SPEAKER_TYPES.includes(clean.type)) throw new AdminError(`Type must be ${SPEAKER_TYPES.join(' or ')}.`);
+    if (!(SPEAKER_TYPES as readonly string[]).includes(clean.type)) throw new AdminError(`Type must be ${SPEAKER_TYPES.slice(0, -1).join(', ')} or ${SPEAKER_TYPES[SPEAKER_TYPES.length - 1]}.`);
     return clean;
 }
 

@@ -224,7 +224,7 @@ const MainPage = ({ featuredSpeakers }: HomePageProps) => {
                     </div>
                 </section>
 
-                {/* Featured Speakers (isFeatured + isPublishable, max 3; hidden when none) */}
+                {/* Featured Speakers (isFeatured + isPublishable, max MAX_FEATURED; hidden when none) */}
                 {featuredSpeakers}
 
                 {/* Topics Section */}

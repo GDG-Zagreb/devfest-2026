@@ -16,7 +16,8 @@ import {
     SpeakerDetails,
     type SpeakerEntry,
 } from '@/components/speakers/speaker-tile';
-import { isUploadedPhoto, MAX_FEATURED } from '@/lib/speaker-constants';
+import { featuredLayout } from '@/lib/featured-layout';
+import { isUploadedPhoto } from '@/lib/speaker-constants';
 import { cn } from '@/lib/utils';
 
 type FeaturedSpeakersProps = {
@@ -29,12 +30,8 @@ export default function FeaturedSpeakers({ speakers: featuredSpeakers }: Feature
         return null;
     }
 
-    // Placeholders only fill the row the cards sit in, so they never add vertical scrolling on small screens.
-    // Slots 0-1 exist in the 2-column (md) row, slot 2 only in the 3-column (lg) row; mobile shows none.
-    const placeholderSlots = Array.from(
-        { length: MAX_FEATURED - featuredSpeakers.length },
-        (_, offset) => featuredSpeakers.length + offset
-    );
+    const count = featuredSpeakers.length;
+    const { centerLast, placeholders } = featuredLayout(count);
 
     return (
         <section className='py-16'>
@@ -67,8 +64,9 @@ export default function FeaturedSpeakers({ speakers: featuredSpeakers }: Feature
                                         type='button'
                                         className={cn(
                                             'group mb-6 row-span-5 grid grid-rows-subgrid overflow-hidden rounded-3xl border bg-white/60 text-left transition-colors focus:outline-hidden focus-visible:ring-2 dark:bg-gray-900/40',
-                                            // With 3 speakers the last card sits alone in the 2-column row: centre it.
-                                            index === 2 &&
+                                            // A lone last card in the 2-column row is centred (see centerLast).
+                                            centerLast &&
+                                                index === count - 1 &&
                                                 'md:col-span-2 md:w-[calc(50%-0.75rem)] md:justify-self-center lg:col-span-1 lg:w-auto lg:justify-self-stretch',
                                             accent.card
                                         )}
@@ -133,12 +131,8 @@ export default function FeaturedSpeakers({ speakers: featuredSpeakers }: Feature
                             </Dialog>
                         );
                     })}
-                    {placeholderSlots.map((slot) => (
-                        <SpeakerPlaceholder
-                            key={`placeholder-${slot}`}
-                            variant='featured'
-                            className={slot < 2 ? 'hidden md:grid' : 'hidden lg:grid'}
-                        />
+                    {placeholders.map(({ offset, className }) => (
+                        <SpeakerPlaceholder key={`placeholder-${offset}`} variant='featured' className={className} />
                     ))}
                 </div>
 

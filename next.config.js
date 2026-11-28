@@ -7,6 +7,10 @@ const nextConfig = {
   },
   // Lets a phone on the LAN load dev JS/HMR (dev-only, no effect on production)
   allowedDevOrigins: ['192.168.1.186'],
+  // /admin has no page of its own: send it to the first section (a real 307, before any page renders).
+  async redirects() {
+    return [{ source: '/admin', destination: '/admin/speakers', permanent: false }];
+  },
   experimental: {
     agentUpgrade: 'security',
   },
