@@ -12,6 +12,7 @@ This is a **Next.js 16** website for the **DevFest Croatia 2026** conference org
 - **Build**: `npm run build` - Create production build
 - **Production**: `npm start` - Start production server  
 - **Lint**: `npm run lint` - Run ESLint checks
+- **Test**: `npm test` - Run the Vitest suite once (`npm run test:watch` while working); `npm run check` runs lint, type-check and tests
 
 ## Architecture & Structure
 
@@ -100,7 +101,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 
 ## Important Notes
 
-- **No Test Framework**: No testing setup currently configured
+- **Tests**: Vitest, in `/tests` (config in `vitest.config.ts`, same `@` alias as tsconfig). They never touch Firebase: `tests/helpers/fake-firestore.ts` is an in-memory Firestore, `tests/helpers/admin-mocks.ts` stubs `getDb()`/`verifyIdToken` and `tests/setup.ts` replaces `next/cache` (pass-through cache, `updateTag`/`revalidatePath` as spies). They cover the embargo rules (`isLive`, `itemOutcome`, public timetable, Sessions API), the admin auth allowlist and every admin server action, plus pure helpers (rich text, Zagreb time, featured layout) and the seed JSON. A change to any embargo or auth rule should come with a test; actions read the clock, so admin tests pin it with `vi.useFakeTimers({ toFake: ['Date'] })`
 - **Static Generation**: Designed for static site generation
 - **Multi-year Data**: Always consider archive structure when adding new year data
 - **Theme Consistency**: Follow existing color scheme and component patterns

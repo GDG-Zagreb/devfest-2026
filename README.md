@@ -23,6 +23,7 @@ npm run dev          # Start development server
 npm run build        # Build for production
 npm run start        # Start production server
 npm run lint         # Run ESLint
+npm test             # Run the unit tests (Vitest; no Firebase needed)
 npm run type-check   # Run TypeScript type checking
 npm run type-check:watch  # Run type checking in watch mode
 ```

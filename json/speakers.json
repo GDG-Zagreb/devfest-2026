@@ -60,7 +60,7 @@
       "isPublishable": true
     },
     {
-      "type": "talk",
+      "type": "Talk",
       "speakerName": "Danny Preussler",
       "speakerInfo": "Google Developer Expert for Android ",
       "company": "",

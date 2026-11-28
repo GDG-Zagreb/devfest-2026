@@ -7,9 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "type-check": "tsc --noEmit",
     "type-check:watch": "tsc --noEmit --watch",
-    "check": "npm run lint && npm run type-check"
+    "check": "npm run lint && npm run type-check && npm test"
   },
   "dependencies": {
     "@img-comparison-slider/react": "^8.0.1",
@@ -44,6 +46,7 @@
   },
   "devDependencies": {
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.4.0"
+    "eslint-config-next": "^16.4.0",
+    "vitest": "^3.2.7"
   }
 }

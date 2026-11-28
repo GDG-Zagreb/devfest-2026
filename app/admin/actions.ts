@@ -182,6 +182,14 @@ const MAX_PHOTO_BYTES = 450_000;
 
 const slugify = (name: string) =>
     name
+        // Letters like đ have no accent to strip (NFD leaves them whole), so without this "Đuro" would lose its first letter.
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .replace(/ł/g, 'l')
+        .replace(/Ł/g, 'L')
+        .replace(/ø/g, 'o')
+        .replace(/Ø/g, 'O')
+        .replace(/ß/g, 'ss')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
