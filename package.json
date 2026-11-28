@@ -47,6 +47,9 @@
     "typescript": "^5.9.3",
     "yet-another-react-lightbox": "^3.25.0"
   },
+  "overrides": {
+    "jwks-rsa": "^3.2.0"
+  },
   "devDependencies": {
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.0",
