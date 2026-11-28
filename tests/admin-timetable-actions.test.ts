@@ -97,6 +97,14 @@ describe('listTimetable', () => {
         expect(overlaps['1015-workshops']).toEqual([]);
     });
 
+    it('agrees with the public site about a malformed speaker document: hidden everywhere, so the item is TBA', async () => {
+        seedBasics();
+        // Valid enough to look live, but dropped by the public loader because `info` is empty.
+        db.seed('speakers', { ada: { ...speaker({ info: '' }), order: 0 } });
+        const { items } = data(await listTimetable(ADMIN_TOKEN));
+        expect(items.find((i) => i.id === '1015-talks')).toMatchObject({ outcome: 'tba', presenter: 'not-live' });
+    });
+
     it('lists malformed documents separately instead of failing', async () => {
         seedBasics();
         db.seed('timetable', { broken: { ...doc(), endTime: 'nope' } });

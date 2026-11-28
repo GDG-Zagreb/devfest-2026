@@ -6,7 +6,7 @@ import { db, fakeFirebaseAdmin, resetDb } from './helpers/admin-mocks';
 vi.mock('@/lib/firebase-admin', () => fakeFirebaseAdmin());
 
 import { MAX_FEATURED } from '@/lib/speaker-constants';
-import { getFeaturedSpeakers, getLiveSpeakers, getSpeakerRecords, isLive, speakerSeed, toEntry, validateSchedule } from '@/lib/speakers';
+import { buildSpeakerData, getFeaturedSpeakers, getLiveSpeakers, getSpeakerData, getSpeakerRecords, isLive, speakerSeed, toEntry, validateSchedule } from '@/lib/speakers';
 
 describe('isLive (the speaker embargo rule)', () => {
     it('is false while isPublishable is false, whatever the dates say', () => {
@@ -69,6 +69,20 @@ describe('toEntry', () => {
     });
 });
 
+describe('buildSpeakerData', () => {
+    it('keeps valid documents and remembers the names of dropped ones, lowercased', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const data = buildSpeakerData([
+            { id: 'ada', data: { ...speaker() } },
+            { id: 'grace', data: { ...speaker({ speakerName: 'Grace Hopper' }), publishAt: 'whenever' } },
+            { id: 'no-name', data: { ...speaker({ speakerName: '' }), type: undefined } },
+        ]);
+        expect(data.records.map((s) => s.speakerName)).toEqual(['Ada Lovelace']);
+        expect(data.withheld).toEqual(['grace hopper', 'no-name']);
+        expect(data.unavailable).toBe(false);
+    });
+});
+
 describe('where speaker records come from', () => {
     beforeEach(() => {
         resetDb();
@@ -106,6 +120,29 @@ describe('where speaker records come from', () => {
             noName: { ...speaker({ speakerName: '' }), order: 4 },
         });
         expect((await getSpeakerRecords()).map((s) => s.speakerName)).toEqual(['Good']);
+    });
+
+    it('says so when the speakers are unavailable, so callers can fail closed', async () => {
+        vi.stubEnv('VERCEL', '1');
+        expect(await getSpeakerData()).toEqual({ records: [], withheld: [], unavailable: true });
+
+        vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/key.json');
+        vi.spyOn(db, 'collection').mockImplementation(() => {
+            throw new Error('UNAVAILABLE');
+        });
+        expect(await getSpeakerData()).toMatchObject({ records: [], unavailable: true });
+    });
+
+    it('reports dropped documents by name', async () => {
+        vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/key.json');
+        db.seed('speakers', {
+            good: { ...speaker({ speakerName: 'Good' }), order: 1 },
+            bad: { ...speaker({ speakerName: 'Bad One' }), publishAt: 'whenever', order: 2 },
+        });
+        const data = await getSpeakerData();
+        expect(data.records.map((s) => s.speakerName)).toEqual(['Good']);
+        expect(data.withheld).toEqual(['bad one']);
+        expect(data.unavailable).toBe(false);
     });
 
     it('shows nothing, not the seed file, when Firestore is configured but fails', async () => {

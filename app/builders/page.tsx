@@ -6,18 +6,18 @@ import { siteConfig } from '@/config/site';
 export const metadata: Metadata = {
     title: 'Builders | DevFest Croatia 2026',
     description:
-        'Documentation for the DevFest Croatia 2026 Sessions API: all talks and workshops as JSON, for the builder track.',
+        'Documentation for the DevFest Croatia 2026 Sessions API: all talks, workshops and pitches as JSON, for the builder track.',
 };
 
 const BASE_URL = siteConfig.url;
 
 // Sample data for the docs only, not the real programme.
 const talk = `{
-  "id": "talk-01",
+  "id": "1015-talks",
   "type": "talk",
   "title": "Gemini in production: what nobody told us",
   "description": "Lessons from our first year running Gemini in production.",
-  "room": "Hall A",
+  "room": "Talks",
   "startTime": "2026-12-05T10:00:00+01:00",
   "endTime": "2026-12-05T10:40:00+01:00",
   "presenters": [
@@ -30,11 +30,11 @@ const talk = `{
 }`;
 
 const workshop = `{
-  "id": "ws-01",
+  "id": "1015-workshops",
   "type": "workshop",
   "title": "From zero to Cloud Run",
   "description": "Hands-on workshop: deploy a Node app to Cloud Run.",
-  "room": "Hall B",
+  "room": "Workshops",
   "startTime": "2026-12-05T10:00:00+01:00",
   "endTime": "2026-12-05T12:00:00+01:00",
   "presenters": [
@@ -81,10 +81,10 @@ const quickFacts: Array<[string, string]> = [
 
 const fields: Array<[string, string, string]> = [
     ['id', 'string', 'Stable unique identifier. Use it to link ratings and comments. It never changes.'],
-    ['type', 'string', 'talk or workshop'],
+    ['type', 'string', 'talk, workshop or pitch'],
     ['title', 'string', 'Session title'],
     ['description', 'string', 'Session description'],
-    ['room', 'string', 'Room name'],
+    ['room', 'string', 'Stage the session is on (for example Talks or Workshops)'],
     ['startTime', 'string', 'Start time, ISO 8601 with offset'],
     ['endTime', 'string', 'End time, ISO 8601 with offset'],
     ['presenters', 'array', 'Always a list, even with a single presenter'],
@@ -105,7 +105,7 @@ const Builders = () => (
                 Build on the DevFest API
             </h1>
             <p className='mt-4 text-muted-foreground'>
-                Every talk and workshop at DevFest Croatia 2026 as JSON: titles,
+                Every session at DevFest Croatia 2026 (talks, workshops and pitches) as JSON: titles,
                 descriptions, rooms, times and presenters. Use it to build your
                 builder-track app and let attendees rate the sessions.
             </p>
@@ -145,7 +145,7 @@ const Builders = () => (
             <div className='space-y-4'>
                 <h3 className='text-xl font-semibold'>All sessions</h3>
                 <p className='text-muted-foreground'>
-                    Returns every talk and workshop in chronological order, wrapped
+                    Returns every session in chronological order, wrapped
                     in an <code className={inlineCode}>event</code> object.
                 </p>
                 <CodeBlock label='Request' code={`curl -s ${BASE_URL}/api/sessions`} />
@@ -155,8 +155,9 @@ const Builders = () => (
             <div className='space-y-4'>
                 <h3 className='text-xl font-semibold'>Filter by type</h3>
                 <p className='text-muted-foreground'>
-                    Add <code className={inlineCode}>?type=talk</code> or{' '}
-                    <code className={inlineCode}>?type=workshop</code>. The response
+                    Add <code className={inlineCode}>?type=talk</code>,{' '}
+                    <code className={inlineCode}>?type=workshop</code> or{' '}
+                    <code className={inlineCode}>?type=pitch</code>. The response
                     has the same shape as the full list.
                 </p>
                 <CodeBlock label='Talks only' code={`curl -s "${BASE_URL}/api/sessions?type=talk"`} />
@@ -170,7 +171,7 @@ const Builders = () => (
                     Returns the session object itself, without the{' '}
                     <code className={inlineCode}>event</code> wrapper.
                 </p>
-                <CodeBlock label='Request' code={`curl -s ${BASE_URL}/api/sessions/talk-01`} />
+                <CodeBlock label='Request' code={`curl -s ${BASE_URL}/api/sessions/1015-talks`} />
                 <CodeBlock label='Response · 200 OK' code={talk} />
             </div>
 
@@ -182,7 +183,7 @@ const Builders = () => (
                 </p>
                 <CodeBlock
                     label='404 Not Found · unknown session id'
-                    code={`curl -s ${BASE_URL}/api/sessions/talk-99
+                    code={`curl -s ${BASE_URL}/api/sessions/9999-talks
 
 {
   "error": "Session not found"
@@ -193,7 +194,7 @@ const Builders = () => (
                     code={`curl -s "${BASE_URL}/api/sessions?type=keynote"
 
 {
-  "error": "Invalid type. Use 'talk' or 'workshop'."
+  "error": "Invalid type. Use 'talk', 'workshop' or 'pitch'."
 }`}
                 />
             </div>
@@ -251,7 +252,7 @@ const Builders = () => (
                     <li>
                         Key your ratings and comments on{' '}
                         <code className={inlineCode}>id</code>. Ids are stable and are
-                        never reused.
+                        never reused. They look like <code className={inlineCode}>1015-talks</code>, but treat them as opaque.
                     </li>
                     <li>
                         <code className={inlineCode}>company</code> and{' '}

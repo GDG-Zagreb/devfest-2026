@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import sessionsData from '@/json/sessions.json';
 import speakersData from '@/json/speakers.json';
 import timetableData from '@/json/timetable.json';
 import { SPEAKER_TYPES } from '@/lib/speaker-constants';
@@ -12,6 +11,7 @@ import { validateTimetableRecord } from '@/lib/timetable';
  * Firestore with bad documents, so it is worth guarding. These tests run on the files as committed.
  */
 
+const CONFERENCE_DAY = '2026-12-05';
 const speakers = speakersData.speakers as SpeakerRecord[];
 const items = timetableData.items;
 
@@ -74,17 +74,6 @@ describe('json/timetable.json', () => {
     });
 
     it('is on the conference day', () => {
-        for (const record of items) expect(record.startTime.slice(0, 10), record.id).toBe(sessionsData.event.date);
-    });
-});
-
-describe('json/sessions.json', () => {
-    it('has unique ids and refers only to existing speakers', () => {
-        const ids = sessionsData.sessions.map((s) => s.id);
-        expect(new Set(ids).size).toBe(ids.length);
-        const names = new Set(speakers.map((s) => s.speakerName));
-        for (const session of sessionsData.sessions) {
-            for (const name of session.speakers) expect(names.has(name), `${session.id}: ${name}`).toBe(true);
-        }
+        for (const record of items) expect(record.startTime.slice(0, 10), record.id).toBe(CONFERENCE_DAY);
     });
 });

@@ -1,7 +1,7 @@
 /**
  * Helpers for the admin schedule picker. The conference runs on Europe/Zagreb time, so organizers type
  * Zagreb wall-clock times regardless of where their browser is. Stored values use the same
- * "ISO 8601 with offset" shape as json/sessions.json (e.g. 2026-12-01T09:00:00+01:00).
+ * "ISO 8601 with offset" shape as the agenda times (e.g. 2026-12-01T09:00:00+01:00).
  * Pure functions, safe to use from client and server.
  */
 

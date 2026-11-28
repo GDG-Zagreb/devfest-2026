@@ -1,10 +1,10 @@
 import type { NextRequest } from 'next/server';
 
 import { apiError, apiJson, apiPreflight } from '@/lib/api-response';
-import { getEvent, getPublishedSessions, isSessionType } from '@/lib/sessions';
+import { getEvent, getPublishedSessions, isSessionType, SESSION_TYPES } from '@/lib/sessions';
 
-// GET /api/sessions            -> all talks and workshops
-// GET /api/sessions?type=talk  -> talks only (also: workshop)
+// GET /api/sessions               -> all sessions
+// GET /api/sessions?type=talk     -> talks only (also: workshop, pitch)
 export async function GET(request: NextRequest) {
     const type = request.nextUrl.searchParams.get('type');
 
@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
 
     const normalized = type.toLowerCase();
     if (!isSessionType(normalized)) {
-        return apiError("Invalid type. Use 'talk' or 'workshop'.", 400);
+        const quoted = SESSION_TYPES.map((value) => `'${value}'`);
+        return apiError(`Invalid type. Use ${quoted.slice(0, -1).join(', ')} or ${quoted[quoted.length - 1]}.`, 400);
     }
 
     return apiJson({ event: getEvent(), sessions: await getPublishedSessions(normalized) });
