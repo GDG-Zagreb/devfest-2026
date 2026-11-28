@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import { SpeakerPlaceholder } from '@/components/speakers/speaker-placeholder';
 import { SpeakerTile, type SpeakerEntry } from '@/components/speakers/speaker-tile';
-import speakersData from '@/json/speakers.json';
+import { getLiveSpeakers } from '@/lib/speakers';
 
 export const metadata: Metadata = {
     title: 'Speakers | DevFest Croatia 2026',
@@ -10,13 +10,14 @@ export const metadata: Metadata = {
         'Meet the speakers of DevFest Croatia 2026 and find out more about their talks.',
 };
 
+// Speakers can be scheduled (publishAt / unpublishAt), so re-render at most once a minute.
+export const revalidate = 60;
+
 // Expected lineup size. Unconfirmed slots render as placeholders until speakers are added.
 const SPEAKER_SLOTS = 13;
 
-const Speakers = () => {
-    const speakers: SpeakerEntry[] = speakersData.speakers.filter(
-        (speaker) => speaker.isPublishable === true
-    );
+const Speakers = async () => {
+    const speakers: SpeakerEntry[] = await getLiveSpeakers();
     const placeholders = Math.max(0, SPEAKER_SLOTS - speakers.length);
 
     return (

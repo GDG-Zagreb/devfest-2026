@@ -7,7 +7,7 @@ import { getPublishedSession } from '@/lib/sessions';
 // Unknown, embargoed and not-yet-scheduled ids all return the same 404.
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
-    const session = getPublishedSession(id);
+    const session = await getPublishedSession(id);
 
     if (!session) {
         return apiError('Session not found', 404);

@@ -16,27 +16,25 @@ import {
     SpeakerDetails,
     type SpeakerEntry,
 } from '@/components/speakers/speaker-tile';
-import speakersData from '@/json/speakers.json';
+import { MAX_FEATURED } from '@/lib/speaker-constants';
 import { cn } from '@/lib/utils';
 
-const MAX_FEATURED = 3;
+type FeaturedSpeakersProps = {
+    /** Already filtered server-side: live (published + schedule) and featured, max MAX_FEATURED. */
+    speakers: SpeakerEntry[];
+};
 
-// isPublishable is required as well, so an embargoed speaker never leaks onto the landing page.
-const featuredSpeakers: SpeakerEntry[] = speakersData.speakers
-    .filter((speaker) => speaker.isFeatured && speaker.isPublishable)
-    .slice(0, MAX_FEATURED);
-
-// Placeholders only fill the row the cards sit in, so they never add vertical scrolling on small screens.
-// Slots 0-1 exist in the 2-column (md) row, slot 2 only in the 3-column (lg) row; mobile shows none.
-const placeholderSlots = Array.from(
-    { length: MAX_FEATURED - featuredSpeakers.length },
-    (_, offset) => featuredSpeakers.length + offset
-);
-
-export default function FeaturedSpeakers() {
+export default function FeaturedSpeakers({ speakers: featuredSpeakers }: FeaturedSpeakersProps) {
     if (featuredSpeakers.length === 0) {
         return null;
     }
+
+    // Placeholders only fill the row the cards sit in, so they never add vertical scrolling on small screens.
+    // Slots 0-1 exist in the 2-column (md) row, slot 2 only in the 3-column (lg) row; mobile shows none.
+    const placeholderSlots = Array.from(
+        { length: MAX_FEATURED - featuredSpeakers.length },
+        (_, offset) => featuredSpeakers.length + offset
+    );
 
     return (
         <section className='py-16'>
