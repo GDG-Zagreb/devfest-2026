@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HOUR, iso, item, itemDoc, NOW, speaker } from './helpers/fixtures';
+import { HOUR, iso, item, itemDoc, NOW, speaker, speakerData } from './helpers/fixtures';
 import { db, fakeFirebaseAdmin, resetDb } from './helpers/admin-mocks';
 
 vi.mock('@/lib/firebase-admin', () => fakeFirebaseAdmin());
@@ -13,6 +13,7 @@ import {
     getTimetableRecords,
     itemOutcome,
     parseStageNames,
+    speakerLookup,
     speakerMap,
     validateTimetableRecord,
 } from '@/lib/timetable';
@@ -47,7 +48,7 @@ describe('itemOutcome (the one timetable embargo rule)', () => {
 describe('buildPublicTimetable', () => {
     it('never leaks a hidden speaker: the slot says "To be announced" and carries no name, title or profile', () => {
         const hidden = speaker({ speakerName: 'Secret Person', name: 'Secret Talk', isPublishable: false });
-        const [slot] = buildPublicTimetable([item({ speakerName: 'Secret Person', title: 'Secret Talk' })], [hidden], NOW);
+        const [slot] = buildPublicTimetable([item({ speakerName: 'Secret Person', title: 'Secret Talk' })], speakerData([hidden]), NOW);
 
         expect(slot).toMatchObject({ title: 'To be announced', tba: true });
         expect(JSON.stringify(slot)).not.toMatch(/Secret/);
@@ -57,7 +58,7 @@ describe('buildPublicTimetable', () => {
     });
 
     it('attaches the speaker profile only for a shown item, and uses the speaker talk title by default', () => {
-        const [shown] = buildPublicTimetable([item()], [speaker()], NOW);
+        const [shown] = buildPublicTimetable([item()], speakerData([speaker()]), NOW);
         expect(shown.tba).toBe(false);
         expect(shown.title).toBe('Notes on the Analytical Engine');
         expect(shown.presenter).toEqual({ name: 'Ada Lovelace', role: 'Analyst, Engine Co.' });
@@ -66,19 +67,19 @@ describe('buildPublicTimetable', () => {
     });
 
     it('an item title overrides the speaker talk title; descriptions are trimmed', () => {
-        const [shown] = buildPublicTimetable([item({ title: ' Custom ', description: '  About  ' })], [speaker()], NOW);
+        const [shown] = buildPublicTimetable([item({ title: ' Custom ', description: '  About  ' })], speakerData([speaker()]), NOW);
         expect(shown.title).toBe('Custom');
         expect(shown.description).toBe('About');
     });
 
     it('matches speaker names case-insensitively', () => {
-        const [shown] = buildPublicTimetable([item({ speakerName: 'ADA LOVELACE' })], [speaker()], NOW);
+        const [shown] = buildPublicTimetable([item({ speakerName: 'ADA LOVELACE' })], speakerData([speaker()]), NOW);
         expect(shown.speaker?.speakerName).toBe('Ada Lovelace');
         expect(shown.presenter?.name).toBe('Ada Lovelace');
     });
 
     it('shows a free-text presenter without a profile', () => {
-        const [shown] = buildPublicTimetable([item({ speakerName: 'Jasper', title: 'Workshop' })], [], NOW);
+        const [shown] = buildPublicTimetable([item({ speakerName: 'Jasper', title: 'Workshop' })], speakerData(), NOW);
         expect(shown.presenter).toEqual({ name: 'Jasper', role: undefined });
         expect(shown.speaker).toBeUndefined();
     });
@@ -89,7 +90,7 @@ describe('buildPublicTimetable', () => {
                 item({ id: 'a', kind: 'break', title: 'Lunch', speakerName: undefined, isPublishable: false }),
                 item({ id: 'b', kind: 'break', title: 'Coffee', speakerName: undefined, isPublishable: true }),
             ],
-            [],
+            speakerData(),
             NOW
         );
         expect(items.map((i) => i.id)).toEqual(['b']);
@@ -105,10 +106,53 @@ describe('buildPublicTimetable', () => {
                 item({ ...base, id: 'talks', track: 'talks' }),
                 item({ ...base, id: 'all', track: 'all' }),
             ],
-            [],
+            speakerData(),
             NOW
         ).map((i) => i.id);
         expect(ids).toEqual(['all', 'talks', 'workshops', 'builders', 'late']);
+    });
+});
+
+describe('presenters whose speaker data could not be used (fail closed)', () => {
+    const secret = item({ speakerName: 'Secret Person', title: 'Secret Talk' });
+    const slot = (data: ReturnType<typeof speakerData>) => buildPublicTimetable([secret], data, NOW);
+
+    it('hides a presenter whose speaker document was dropped as malformed', () => {
+        const [only] = slot(speakerData([], { withheld: ['secret person'] }));
+        expect(only).toMatchObject({ title: 'To be announced', tba: true });
+        expect(JSON.stringify(only)).not.toMatch(/Secret/);
+    });
+
+    it('hides every named presenter when the speakers could not be read at all', () => {
+        const items = buildPublicTimetable(
+            [secret, item({ id: 'b', speakerName: 'Jasper', title: 'Free text' }), item({ id: 'c', kind: 'break', speakerName: undefined, title: 'Lunch' })],
+            speakerData([], { unavailable: true }),
+            NOW
+        );
+        expect(items.map((i) => [i.id, i.tba, i.title])).toEqual([
+            [secret.id, true, 'To be announced'],
+            ['b', true, 'To be announced'],
+            ['c', false, 'Lunch'], // items that name nobody do not depend on speaker data
+        ]);
+    });
+
+    it('still shows a free-text presenter when the speaker data is healthy', () => {
+        const [shown] = buildPublicTimetable([item({ speakerName: 'Jasper', title: 'Workshop' })], speakerData([speaker()], { withheld: ['somebody else'] }), NOW);
+        expect(shown).toMatchObject({ tba: false, presenter: { name: 'Jasper' } });
+    });
+
+    it('speakerLookup.unverifiable ignores case and spaces, and never flags a name that has a record', () => {
+        const lookup = speakerLookup(speakerData([speaker()], { withheld: ['grace hopper'] }));
+        expect(lookup.unverifiable('  GRACE Hopper ')).toBe(true);
+        expect(lookup.unverifiable('Ada Lovelace')).toBe(false);
+        expect(lookup.unverifiable('Jasper')).toBe(false);
+        expect(lookup.unverifiable(undefined)).toBe(false);
+        expect(speakerLookup(speakerData([speaker()], { unavailable: true })).unverifiable('Ada Lovelace')).toBe(false);
+    });
+
+    it('itemOutcome treats an unverifiable presenter like a hidden speaker', () => {
+        expect(itemOutcome(item(), undefined, NOW, true)).toBe('tba');
+        expect(itemOutcome(item({ kind: 'general' }), undefined, NOW, true)).toBe('omitted');
     });
 });
 
@@ -215,6 +259,22 @@ describe('where timetable records come from', () => {
 
         db.seed('speakers', { ada: { ...speaker({ isPublishable: true }), order: 0 } });
         expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['1015-talks', false]]);
+    });
+
+    it('getPublicTimetable hides the presenter of a malformed speaker document, and of every speaker when speakers fail to load', async () => {
+        vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/key.json');
+        db.seed('timetable', { '1015-talks': itemDoc() });
+        db.seed('speakers', { ada: { ...speaker(), publishAt: 'tomorrow', order: 0 } });
+        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba, i.title])).toEqual([['1015-talks', true, 'To be announced']]);
+
+        // Healthy timetable read, failing speakers read: nothing named may leak.
+        db.seed('speakers', { ada: { ...speaker(), order: 0 } });
+        const real = db.collection.bind(db);
+        vi.spyOn(db, 'collection').mockImplementation((name: string) => {
+            if (name === 'speakers') throw new Error('UNAVAILABLE');
+            return real(name);
+        });
+        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['1015-talks', true]]);
     });
 
     it('stage names: defaults when unconfigured or on error, stored names otherwise', async () => {

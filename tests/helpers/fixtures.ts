@@ -1,4 +1,4 @@
-import type { SpeakerRecord } from '@/lib/speakers';
+import type { SpeakerData, SpeakerRecord } from '@/lib/speakers';
 import type { TimetableRecord } from '@/lib/timetable';
 
 /** The moment tests treat as "now": the middle of the conference day (Zagreb time). */
@@ -40,4 +40,9 @@ export function itemDoc(overrides: Partial<TimetableRecord> = {}): Omit<Timetabl
     const { id, ...data } = item(overrides);
     void id;
     return data;
+}
+
+/** Healthy speaker data: every document was read and used. Override to simulate dropped or unreadable speakers. */
+export function speakerData(records: SpeakerRecord[] = [], overrides: Partial<SpeakerData> = {}): SpeakerData {
+    return { records, withheld: [], unavailable: false, ...overrides };
 }

@@ -1,5 +1,4 @@
 import { applicationDefault, cert, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
 /**
@@ -42,6 +41,12 @@ export function getDb() {
     return getFirestore(getAdminApp());
 }
 
-export function getAdminAuth() {
+/**
+ * Loaded on demand, not at the top of the file: `firebase-admin/auth` pulls in jwks-rsa and the ESM-only jose, which
+ * fail to load on a Node older than 22.12. Only the admin sign-in needs it, so the public pages and the API (which
+ * only read Firestore through `getDb`) must never depend on it.
+ */
+export async function getAdminAuth() {
+    const { getAuth } = await import('firebase-admin/auth');
     return getAuth(getAdminApp());
 }

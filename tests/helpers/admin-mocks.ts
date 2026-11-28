@@ -31,7 +31,7 @@ export async function fakeFirebaseAdmin() {
     return {
         ...actual,
         getDb: () => db,
-        getAdminAuth: () => ({ verifyIdToken }),
+        getAdminAuth: async () => ({ verifyIdToken }),
     };
 }
 

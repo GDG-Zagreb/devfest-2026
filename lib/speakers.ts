@@ -8,7 +8,7 @@ import { MAX_FEATURED } from '@/lib/speaker-constants';
 /**
  * Current-edition speaker data and visibility.
  *
- * `getSpeakerRecords()` is the single place that loads speaker records. Firestore (the `speakers`
+ * `getSpeakerData()` is the single place that loads speaker records (`getSpeakerRecords()` is its records only). Firestore (the `speakers`
  * collection) is the source of truth; json/speakers.json is seed data only and is read at runtime just on a
  * developer machine without credentials (see `seedFallbackAllowed`). When Firestore is configured but fails,
  * nobody is shown. Everything public (pages, Sessions API) must go through `isLive()` so the embargo
@@ -109,38 +109,75 @@ function parseSpeakerDoc(id: string, data: Record<string, unknown>): SpeakerReco
     return data as unknown as SpeakerRecord;
 }
 
-const loadSpeakersFromFirestore = unstable_cache(
-    async (): Promise<SpeakerRecord[]> => {
+/**
+ * Everything the site knows about speakers, including what it could NOT use. The timetable and the Sessions API
+ * link a presenter to a speaker by name; "no record with that name" only means "free-text presenter" when the
+ * speakers were read properly. If the read failed, or a document with that name was dropped as malformed, the
+ * name may belong to an embargoed speaker, so whatever names it has to stay hidden (see `speakerLookup`).
+ */
+export type SpeakerData = {
+    records: SpeakerRecord[];
+    /** Lowercased names of documents that exist but were dropped as malformed. */
+    withheld: string[];
+    /** The speakers could not be read at all (Firestore down, or not configured on Vercel). */
+    unavailable: boolean;
+};
+
+/** Parses raw speaker documents. Malformed ones are dropped (hidden) and their names remembered in `withheld`. */
+export function buildSpeakerData(docs: { id: string; data: Record<string, unknown> }[]): SpeakerData {
+    const records: SpeakerRecord[] = [];
+    const withheld: string[] = [];
+    for (const { id, data } of docs) {
+        const record = parseSpeakerDoc(id, data);
+        if (record) {
+            records.push(record);
+        } else {
+            const name = typeof data.speakerName === 'string' && data.speakerName.trim() ? data.speakerName.trim() : id;
+            withheld.push(name.toLowerCase());
+        }
+    }
+    return { records, withheld, unavailable: false };
+}
+
+const UNAVAILABLE: SpeakerData = { records: [], withheld: [], unavailable: true };
+
+const loadSpeakerDataFromFirestore = unstable_cache(
+    async (): Promise<SpeakerData> => {
         // Sorted in memory (not orderBy) so a document without `order` still shows up, just last.
         const snapshot = await getDb().collection('speakers').get();
         const orderOf = (data: Record<string, unknown>) => (typeof data.order === 'number' ? data.order : Infinity);
-        return snapshot.docs
+        const docs = snapshot.docs
             .sort((a, b) => orderOf(a.data()) - orderOf(b.data()) || a.id.localeCompare(b.id))
-            .map((doc) => parseSpeakerDoc(doc.id, doc.data()))
-            .filter((speaker): speaker is SpeakerRecord => speaker !== null);
+            .map((doc) => ({ id: doc.id, data: doc.data() }));
+        return buildSpeakerData(docs);
     },
-    ['speakers-from-firestore'],
+    ['speaker-data-from-firestore'],
     { tags: [SPEAKERS_CACHE_TAG], revalidate: CACHE_SECONDS }
 );
 
-/** All speaker records, including embargoed ones. Never expose these directly. */
-export async function getSpeakerRecords(): Promise<SpeakerRecord[]> {
+/** Speaker records plus what could not be used. Never expose the records directly. */
+export async function getSpeakerData(): Promise<SpeakerData> {
     if (!isFirestoreConfigured()) {
-        if (seedFallbackAllowed()) return speakerSeed;
+        if (seedFallbackAllowed()) return { records: speakerSeed, withheld: [], unavailable: false };
         console.error('Firestore is not configured (set FIREBASE_SERVICE_ACCOUNT); showing no speakers.');
-        return [];
+        return UNAVAILABLE;
     }
 
     try {
-        return await loadSpeakersFromFirestore();
+        return await loadSpeakerDataFromFirestore();
     } catch (error) {
         // Outage, quota exhausted, bad credentials: fail closed. An old snapshot could reveal an unpublished speaker.
         console.error('Firestore speakers read failed; showing no speakers:', error);
-        return [];
+        return UNAVAILABLE;
     }
 }
 
-/** The seed file (not live data): local development without credentials, and build-time validation in lib/sessions.ts. */
+/** All speaker records, including embargoed ones. Never expose these directly. */
+export async function getSpeakerRecords(): Promise<SpeakerRecord[]> {
+    return (await getSpeakerData()).records;
+}
+
+/** The seed file (not live data): used only on a developer machine without credentials. */
 export const speakerSeed = speakersData.speakers as SpeakerRecord[];
 
 // Only the fields the UI needs, so schedule/embargo metadata never reaches the client bundle.

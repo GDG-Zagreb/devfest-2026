@@ -29,7 +29,7 @@ export async function requireAdmin(idToken: unknown): Promise<string> {
 
     let decoded;
     try {
-        decoded = await getAdminAuth().verifyIdToken(idToken);
+        decoded = await (await getAdminAuth()).verifyIdToken(idToken);
     } catch {
         throw new AdminError('Your session expired. Sign in again.');
     }

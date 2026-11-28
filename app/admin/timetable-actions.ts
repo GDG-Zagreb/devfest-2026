@@ -6,11 +6,11 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { AdminError, guard, type ActionResult } from '@/lib/admin-auth';
 import { getDb } from '@/lib/firebase-admin';
 import { MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
-import { isLive, type SpeakerRecord } from '@/lib/speakers';
+import { buildSpeakerData, isLive } from '@/lib/speakers';
 import {
     itemOutcome,
     parseStageNames,
-    speakerMap,
+    speakerLookup,
     TIMETABLE_CACHE_TAG,
     validateTimetableRecord,
     type ItemKind,
@@ -78,16 +78,9 @@ async function loadAdminData(now: Date = new Date()): Promise<TimetableAdminData
         db.collection('settings').doc('timetable').get(),
     ]);
 
-    const speakers = speakerDocs.docs.map((doc) => {
-        const data = doc.data();
-        return {
-            speakerName: str(data.speakerName) ?? doc.id,
-            isPublishable: data.isPublishable === true,
-            publishAt: str(data.publishAt),
-            unpublishAt: str(data.unpublishAt),
-        } as SpeakerRecord;
-    });
-    const findSpeaker = speakerMap(speakers);
+    // Parsed exactly like the public site does, so the admin list and /agenda cannot disagree about a speaker
+    // (a malformed speaker document is hidden everywhere, and so is anything that names it).
+    const lookup = speakerLookup(buildSpeakerData(speakerDocs.docs.map((doc) => ({ id: doc.id, data: doc.data() }))));
 
     const records: TimetableRecord[] = [];
     const invalid: TimetableAdminData['invalid'] = [];
@@ -109,9 +102,10 @@ async function loadAdminData(now: Date = new Date()): Promise<TimetableAdminData
 
     const items = records
         .map((record): AdminTimetableItem => {
-            const speaker = findSpeaker(record.speakerName);
+            const speaker = lookup.find(record.speakerName);
+            const unverifiable = lookup.unverifiable(record.speakerName);
             let presenter: PresenterStatus = 'none';
-            if (record.speakerName) presenter = !speaker ? 'no-record' : isLive(speaker, now) ? 'live' : 'not-live';
+            if (record.speakerName) presenter = speaker ? (isLive(speaker, now) ? 'live' : 'not-live') : unverifiable ? 'not-live' : 'no-record';
 
             return {
                 id: record.id,
@@ -123,7 +117,7 @@ async function loadAdminData(now: Date = new Date()): Promise<TimetableAdminData
                 description: str(record.description),
                 speakerName: str(record.speakerName),
                 isPublishable: record.isPublishable,
-                outcome: itemOutcome(record, speaker, now),
+                outcome: itemOutcome(record, speaker, now, unverifiable),
                 presenter,
                 overlaps: records.filter((other) => overlap(record, other)).map((other) => other.id),
             };

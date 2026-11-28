@@ -4,7 +4,7 @@ import timetableData from '@/json/timetable.json';
 import { getDb, isFirestoreConfigured, seedFallbackAllowed } from '@/lib/firebase-admin';
 import { DEFAULT_STAGE_NAMES, MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
 import type { SpeakerEntry } from '@/components/speakers/speaker-tile';
-import { getSpeakerRecords, isLive, OFFSET_TIME_PATTERN, toEntry, type SpeakerRecord } from '@/lib/speakers';
+import { getSpeakerData, isLive, OFFSET_TIME_PATTERN, toEntry, type SpeakerData, type SpeakerRecord } from '@/lib/speakers';
 
 /**
  * The conference timetable (the grid on /agenda).
@@ -145,11 +145,17 @@ export type ItemOutcome = 'shown' | 'tba' | 'omitted';
 
 /**
  * What visitors get for one record: the item itself, a "To be announced" slot, or nothing. The single place
- * the embargo rule for the timetable lives, used by the public grid and by the admin list so they cannot drift.
- * `speaker` is the speaker record the item's `speakerName` matches, if any.
+ * the embargo rule for the timetable lives, used by the public grid, the Sessions API and the admin list so they
+ * cannot drift. `speaker` is the speaker record the item's `speakerName` matches, if any. `unverifiable` is true
+ * when the name could belong to a speaker we could not read (see `speakerLookup`): such an item stays hidden.
  */
-export function itemOutcome(record: TimetableRecord, speaker: SpeakerRecord | undefined, now: Date = new Date()): ItemOutcome {
-    if (record.isPublishable && (!speaker || isLive(speaker, now))) return 'shown';
+export function itemOutcome(
+    record: TimetableRecord,
+    speaker: SpeakerRecord | undefined,
+    now: Date = new Date(),
+    unverifiable = false
+): ItemOutcome {
+    if (record.isPublishable && !unverifiable && (!speaker || isLive(speaker, now))) return 'shown';
     return record.kind === 'session' ? 'tba' : 'omitted';
 }
 
@@ -159,18 +165,36 @@ export function speakerMap(speakers: SpeakerRecord[]): (name: string | undefined
     return (name) => (name ? byName.get(name.toLowerCase()) : undefined);
 }
 
+/**
+ * Resolves an item's presenter against the loaded speakers. `find` gives the record. `unverifiable(name)` is true
+ * when the name must not be shown because it might belong to an embargoed speaker we could not read: the speaker
+ * read failed altogether, or a document with that name was dropped as malformed. A name that matches nothing
+ * in healthy data is a plain free-text presenter (people without a speaker record) and is fine to show.
+ */
+export function speakerLookup(data: SpeakerData) {
+    const find = speakerMap(data.records);
+    const withheld = new Set(data.withheld);
+    return {
+        find,
+        unverifiable: (name: string | undefined): boolean => {
+            const trimmed = name?.trim();
+            return Boolean(trimmed) && !find(trimmed) && (data.unavailable || withheld.has(trimmed!.toLowerCase()));
+        },
+    };
+}
+
 /** Pure core of getPublicTimetable(), exported for tests. See the embargo note at the top of this file. */
 export function buildPublicTimetable(
     records: TimetableRecord[],
-    speakers: SpeakerRecord[],
+    speakers: SpeakerData,
     now: Date = new Date()
 ): PublicTimetableItem[] {
-    const findSpeaker = speakerMap(speakers);
+    const lookup = speakerLookup(speakers);
 
     const items: PublicTimetableItem[] = [];
     for (const record of records) {
-        const speaker = findSpeaker(record.speakerName);
-        const outcome = itemOutcome(record, speaker, now);
+        const speaker = lookup.find(record.speakerName);
+        const outcome = itemOutcome(record, speaker, now, lookup.unverifiable(record.speakerName));
         const base = { id: record.id, track: record.track, kind: record.kind, startTime: record.startTime, endTime: record.endTime };
 
         if (outcome === 'shown') {
@@ -228,6 +252,6 @@ export async function getStageNames(): Promise<StageNames> {
 
 /** What visitors may see right now, in time order. */
 export async function getPublicTimetable(now: Date = new Date()): Promise<PublicTimetableItem[]> {
-    const [records, speakers] = await Promise.all([getTimetableRecords(), getSpeakerRecords()]);
+    const [records, speakers] = await Promise.all([getTimetableRecords(), getSpeakerData()]);
     return buildPublicTimetable(records, speakers, now);
 }

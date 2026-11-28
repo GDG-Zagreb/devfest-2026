@@ -4,7 +4,7 @@
 
 This document explains how the DevFest conference manages speaker data and stage scheduling using a referential data architecture that eliminates duplication and provides flexibility across multiple stages.
 
-> **2026 edition:** there are no Enter/Shift stage files any more (the venue changed). The current schedule lives in `json/sessions.json` and is served by the Sessions API, see [Sessions (2026) and the Sessions API](#sessions-2026-and-the-sessions-api) below. The stage files described in section 2 are archive-only (`json/archive/<year>/`).
+> **2026 edition:** there are no Enter/Shift stage files any more (the venue changed). The current schedule lives in the Firestore agenda and is served by the Sessions API, see [Sessions (2026) and the Sessions API](#sessions-2026-and-the-sessions-api) below. The stage files described in section 2 are archive-only (`json/archive/<year>/`).
 
 ## Data Structure
 
@@ -99,46 +99,38 @@ The single source of truth for all speaker information:
 
 ## Sessions (2026) and the Sessions API
 
-`json/sessions.json` holds the 2026 schedule and feeds a public, read-only JSON API (the builder track builds apps on it):
+The 2026 schedule is the Firestore agenda (the `timetable` collection, edited in `/admin/agenda`). There is no separate sessions file: the published `session` items of the agenda, joined with the speakers, feed a public, read-only JSON API (the builder track builds apps on it):
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/sessions` | `{ event, sessions }`, all talks and workshops, chronological |
-| `GET /api/sessions?type=talk` or `workshop` | same shape, one type (case-insensitive); anything else is `400` `{ "error": "Invalid type. Use 'talk' or 'workshop'." }` |
+| `GET /api/sessions` | `{ event, sessions }`, all sessions, chronological |
+| `GET /api/sessions?type=talk`, `workshop` or `pitch` | same shape, one type (case-insensitive); anything else is `400` `{ "error": "Invalid type. Use 'talk', 'workshop' or 'pitch'." }` |
 | `GET /api/sessions/{id}` | the session object itself (no `event` wrapper); unknown id is `404` `{ "error": "Session not found" }` |
 
 Base URL `siteConfig.url` (`https://www.devfesthr.com`; also used for photo URLs), documented for participants at `/builders`. No auth, no pagination, CORS open to any origin, CDN-cached for 60 s (Vercel purges the cache on every deploy). Times are ISO 8601 with an offset in `Europe/Zagreb`, e.g. `2026-12-05T10:00:00+01:00`.
 
-### `sessions.json` entry
+### Where each field comes from
 
-```json
-{
-  "id": "talk-01",
-  "type": "talk",
-  "room": "Hall A",
-  "startTime": "2026-12-05T10:00:00+01:00",
-  "endTime": "2026-12-05T10:40:00+01:00",
-  "speakers": ["Senko Rašić"]
-}
-```
-
-- `id`: written by hand, lowercase letters/digits/dashes (`talk-01`, `ws-01`). **Never renumber or reuse an id**: participants' ratings and comments are linked to it.
-- `type`: `talk` or `workshop`.
-- `speakers`: `speakerName` values from `speakers.json`, the first one is the primary presenter.
-- `title` / `description` (optional): override the text; by default they come from the primary speaker's `name` / `info`. Use them for workshops or sessions with several presenters.
-- `room`, `startTime`, `endTime`: set all three or none. The API contract has no nulls for these.
+| Field | Source |
+| --- | --- |
+| `id` | the agenda item's document id, e.g. `1015-talks`. Fixed when the item is created: editing times, stage or text never changes it. **Never delete and re-create an item** that participants may have rated; participants' ratings and comments are linked to the id |
+| `type` | the linked speaker's type (Talk, Workshop, Pitch). Without a speaker record: the Workshops column is `workshop`, anything else `talk` |
+| `title`, `description` | the item's own text, else the linked speaker's talk title and description (`''` when there is none) |
+| `room` | the item's stage (column) name from `/admin/agenda` |
+| `startTime`, `endTime` | the item's times |
+| `presenters` | the item's presenter: a speaker record gives name, company and photo, a free-text name gives only the name (`company` and `photoUrl` are `null`) |
 
 ### Visibility rules
 
-- Speakers with `isPublishable: false` are removed from `presenters`; a session with no publishable presenter is hidden.
-- A session without `room` + `startTime` + `endTime` is hidden (not scheduled yet). Adding the three fields is all it takes to publish it.
-- If title/description are inherited and the primary speaker is embargoed, the whole session is hidden so the embargoed talk can't leak.
+- Only published items of kind `session` that sit in a stage column appear (breaks, general items and full-width items do not).
+- The rule is `itemOutcome()` in `lib/timetable.ts`, the same one the `/agenda` page uses, so the API can never show what the page hides. A session whose speaker is not live (hidden, not yet revealed) is left out; there are no "to be announced" placeholders in the API.
+- Fail closed: if the speakers could not be read (Firestore down) or a speaker document was dropped as malformed, every session naming that presenter is hidden. Free-text presenters are fine while the speaker data is healthy.
 - Hidden sessions return the same `404` as unknown ids.
-- Invalid data (duplicate id, unknown speaker, bad timestamp, partial schedule, ...) fails `npm run build` with a list of problems.
+- The API never answers with a server error for bad data: malformed documents are dropped and a Firestore outage gives an empty list (never an old snapshot).
 
 ### Code
 
-`lib/sessions.ts` is the only place that applies these rules (`getPublishedSessions()`, `getPublishedSession()`); the route handlers in `app/api/sessions/` and `lib/api-response.ts` (CORS and cache headers) are thin wrappers around it. Any page that shows the schedule should use the same functions.
+`lib/sessions.ts` is the only place that builds the public sessions (`getPublishedSessions()`, `getPublishedSession()`, pure core `buildPublishedSessions()`); the route handlers in `app/api/sessions/` and `lib/api-response.ts` (CORS and cache headers) are thin wrappers around it. Any page that shows the schedule should use the same functions.
 
 ## Data Enhancement Process
 
