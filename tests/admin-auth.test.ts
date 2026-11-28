@@ -52,6 +52,18 @@ describe('requireAdmin', () => {
         await expect(requireAdmin('forged')).rejects.toThrow('Your session expired. Sign in again.');
     });
 
+    it('tells an expired token apart from a server problem, and logs the latter', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        verifyIdToken.mockRejectedValueOnce(Object.assign(new Error('expired'), { code: 'auth/id-token-expired' }));
+        await expect(requireAdmin(ADMIN_TOKEN)).rejects.toThrow('Your session expired. Sign in again.');
+        expect(log).not.toHaveBeenCalled();
+
+        // e.g. the auth code failing to load on an old Node, or Google's keys not reachable: signing in again will not help.
+        verifyIdToken.mockRejectedValueOnce(new Error('ERR_REQUIRE_ESM'));
+        await expect(requireAdmin(ADMIN_TOKEN)).rejects.toThrow('The server could not verify your sign-in.');
+        expect(log).toHaveBeenCalledOnce();
+    });
+
     it.each([undefined, null, '', 42, {}])('rejects a missing or non-string token (%j) without asking Google', async (token) => {
         await expect(requireAdmin(token)).rejects.toThrow('Not signed in.');
         expect(verifyIdToken).not.toHaveBeenCalled();

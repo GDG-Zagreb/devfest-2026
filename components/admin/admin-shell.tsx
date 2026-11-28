@@ -80,17 +80,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
     const load = useCallback(async () => {
         if (!user) return;
         setError(null);
-        const token = await user.getIdToken();
-        const [speakerResult, timetableResult] = await Promise.all([listSpeakers(token), listTimetable(token)]);
-        for (const result of [speakerResult, timetableResult]) {
-            if (!result.ok) {
-                if (result.error.includes('not allowed')) setDenied(result.error);
-                else setError(result.error);
-                break;
+        try {
+            const token = await user.getIdToken();
+            const [speakerResult, timetableResult] = await Promise.all([listSpeakers(token), listTimetable(token)]);
+            for (const result of [speakerResult, timetableResult]) {
+                if (!result.ok) {
+                    if (result.error.includes('not allowed')) setDenied(result.error);
+                    else setError(result.error);
+                    break;
+                }
             }
+            if (speakerResult.ok) setSpeakers(speakerResult.data);
+            if (timetableResult.ok) setTimetable(timetableResult.data);
+        } catch {
+            // Network drop or a failed deploy mid-request: show it instead of waiting on "Loading…" forever.
+            setError('Could not reach the server. Check your connection and use Refresh or sign out and in again.');
         }
-        if (speakerResult.ok) setSpeakers(speakerResult.data);
-        if (timetableResult.ok) setTimetable(timetableResult.data);
     }, [user]);
 
     useEffect(() => {
@@ -100,7 +105,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
     const signIn = async () => {
         setError(null);
         try {
-            await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider());
+            const provider = new GoogleAuthProvider();
+            // Always show Google's account chooser. Without it, signing out and in again silently reuses the same
+            // Google account, so an organizer who tried the wrong account could never switch.
+            provider.setCustomParameters({ prompt: 'select_account' });
+            await signInWithPopup(getFirebaseAuth(), provider);
         } catch (cause) {
             const code = (cause as { code?: string }).code;
             if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
@@ -209,6 +218,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         <div role='alert' className='rounded-2xl border border-destructive/40 p-8 text-center'>
                             <p className='font-semibold'>{denied}</p>
                             <p className='mt-1 text-sm text-muted-foreground'>Signed in as {user?.email}.</p>
+                            <Button variant='outline' size='sm' className='mt-4' onClick={() => signOut(getFirebaseAuth())}>
+                                Sign out and use another account
+                            </Button>
                         </div>
                     )}
 
@@ -242,9 +254,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </div>
 
                 {error && (
-                    <p role='alert' className='mt-4 text-sm text-destructive'>
-                        {error}
-                    </p>
+                    <div role='alert' className='mt-4 flex flex-wrap items-center gap-3 text-sm text-destructive'>
+                        <p>{error}</p>
+                        {user && (
+                            <Button variant='outline' size='sm' onClick={() => void load()}>
+                                Try again
+                            </Button>
+                        )}
+                    </div>
                 )}
             </div>
         </section>

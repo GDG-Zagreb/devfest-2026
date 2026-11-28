@@ -21,7 +21,8 @@ export function resetDb(): FakeFirestore {
 
 export const verifyIdToken = vi.fn(async (token: string) => {
     const decoded = tokens.get(token);
-    if (!decoded) throw new Error('auth/argument-error: invalid token');
+    // Like the real Admin SDK, a rejected token carries an `auth/...` code.
+    if (!decoded) throw Object.assign(new Error('Decoding Firebase ID token failed.'), { code: 'auth/argument-error' });
     return decoded;
 });
 

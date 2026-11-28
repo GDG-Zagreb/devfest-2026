@@ -23,6 +23,11 @@ function allowedEmails(): Set<string> {
     );
 }
 
+// Firebase Admin error codes that mean "this token is no good" (expired, malformed, revoked). Anything else that goes
+// wrong while verifying (the auth code failing to load, a network error fetching Google's keys) is a server problem,
+// and telling the organizer to "sign in again" would just send them round in circles.
+const BAD_TOKEN_CODES = new Set(['auth/argument-error', 'auth/id-token-expired', 'auth/id-token-revoked', 'auth/invalid-id-token', 'auth/user-disabled']);
+
 export async function requireAdmin(idToken: unknown): Promise<string> {
     if (!isFirestoreConfigured()) throw new AdminError('Firebase is not configured on the server.');
     if (typeof idToken !== 'string' || idToken.length === 0) throw new AdminError('Not signed in.');
@@ -30,8 +35,12 @@ export async function requireAdmin(idToken: unknown): Promise<string> {
     let decoded;
     try {
         decoded = await (await getAdminAuth()).verifyIdToken(idToken);
-    } catch {
-        throw new AdminError('Your session expired. Sign in again.');
+    } catch (error) {
+        const code = (error as { code?: unknown } | null)?.code;
+        if (typeof code === 'string' && BAD_TOKEN_CODES.has(code)) throw new AdminError('Your session expired. Sign in again.');
+        // Logged without the token, so the cause shows up in the server logs.
+        console.error('Admin sign-in could not be verified:', error);
+        throw new AdminError('The server could not verify your sign-in. Check the server logs, then try again.');
     }
 
     const email = decoded.email?.toLowerCase();
