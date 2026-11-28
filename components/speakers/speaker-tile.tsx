@@ -10,6 +10,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { RichText } from '@/components/rich-text';
 import { isUploadedPhoto } from '@/lib/speaker-constants';
 import { cn } from '@/lib/utils';
 
@@ -138,9 +139,10 @@ export function SpeakerDetails({
                         {speaker.speakerInfo}
                     </p>
                     {speaker.bio && (
-                        <p className='mt-4 text-sm leading-relaxed'>
-                            {speaker.bio}
-                        </p>
+                        <RichText
+                            text={speaker.bio}
+                            className='mt-4 text-sm leading-relaxed'
+                        />
                     )}
                 </div>
             </div>
@@ -157,8 +159,12 @@ export function SpeakerDetails({
                 <h3 className='mt-3 text-xl font-bold leading-tight'>
                     {speaker.name}
                 </h3>
-                <DialogDescription className='mt-3 text-sm leading-relaxed text-foreground/80'>
-                    {speaker.info}
+                {/* asChild: the text becomes several paragraphs/lists, which cannot sit inside the default <p>. */}
+                <DialogDescription asChild>
+                    <RichText
+                        text={speaker.info}
+                        className='mt-3 text-sm leading-relaxed text-foreground/80'
+                    />
                 </DialogDescription>
             </div>
         </>

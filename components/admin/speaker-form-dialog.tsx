@@ -22,6 +22,9 @@ type Props = {
     onLoadPhoto: (id: string) => Promise<string | null>;
 };
 
+// Shown under the bio and description: how the site formats them (components/rich-text.tsx).
+const FORMAT_HINT = 'Blank line = new paragraph. “- ” starts a bullet. **bold**, *italic*, [label](https://link).';
+
 const controlClass =
     'block w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs transition-colors placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground';
 const inputClass = cn(controlClass, 'h-10');
@@ -243,7 +246,7 @@ function SpeakerForm({ target, onClose, onSave, onLoadPhoto }: Omit<Props, 'targ
                                     <input className={inputClass} value={values.company} onChange={set('company')} placeholder='Acme' />
                                 </Field>
                             </div>
-                            <Field label='Bio' counter={`${values.bio.length}/1200`} hint='Optional. About 280 characters reads best.'>
+                            <Field label='Bio' counter={`${values.bio.length}/1200`} hint={`Optional. ${FORMAT_HINT}`}>
                                 <textarea className={textareaClass} rows={3} value={values.bio} onChange={set('bio')} />
                             </Field>
                         </Section>
@@ -267,7 +270,7 @@ function SpeakerForm({ target, onClose, onSave, onLoadPhoto }: Omit<Props, 'targ
                                     />
                                 </Field>
                             </div>
-                            <Field label='Description' counter={`${values.info.length}/1500`}>
+                            <Field label='Description' counter={`${values.info.length}/1500`} hint={FORMAT_HINT}>
                                 <textarea className={textareaClass} rows={4} value={values.info} onChange={set('info')} required />
                             </Field>
                         </Section>
