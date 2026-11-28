@@ -36,3 +36,8 @@ next-env.d.ts
 .contentlayer
 
 .idea
+
+# firebase service account keys (never commit)
+*-firebase-adminsdk-*.json
+serviceAccount*.json
+.secrets/

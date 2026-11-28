@@ -4,8 +4,8 @@ import { NextResponse } from 'next/server';
 const API_HEADERS = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-    // The data only changes on deploy (Vercel purges the CDN cache then), so a short CDN cache is safe
-    // and keeps most requests from invoking the function at all.
+    // A short CDN cache keeps most requests from invoking the function at all. It also bounds how long a
+    // newly published (or scheduled) speaker stays out of the API: at most ~60 s, plus the stale window.
     'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
 };
 

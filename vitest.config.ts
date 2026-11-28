@@ -1,0 +1,17 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+    resolve: {
+        // Same alias as tsconfig.json ("@/*" -> "./*").
+        alias: { '@': fileURLToPath(new URL('.', import.meta.url)) },
+    },
+    test: {
+        environment: 'node',
+        include: ['tests/**/*.test.ts'],
+        setupFiles: ['tests/setup.ts'],
+        // Tests never talk to Firebase: every Firestore/Auth call goes through the fakes in tests/helpers.
+        restoreMocks: true,
+        unstubEnvs: true,
+    },
+});

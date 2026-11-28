@@ -5,11 +5,11 @@ import { getEvent, getPublishedSessions, isSessionType } from '@/lib/sessions';
 
 // GET /api/sessions            -> all talks and workshops
 // GET /api/sessions?type=talk  -> talks only (also: workshop)
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
     const type = request.nextUrl.searchParams.get('type');
 
     if (type === null) {
-        return apiJson({ event: getEvent(), sessions: getPublishedSessions() });
+        return apiJson({ event: getEvent(), sessions: await getPublishedSessions() });
     }
 
     const normalized = type.toLowerCase();
@@ -17,7 +17,7 @@ export function GET(request: NextRequest) {
         return apiError("Invalid type. Use 'talk' or 'workshop'.", 400);
     }
 
-    return apiJson({ event: getEvent(), sessions: getPublishedSessions(normalized) });
+    return apiJson({ event: getEvent(), sessions: await getPublishedSessions(normalized) });
 }
 
 export function OPTIONS() {

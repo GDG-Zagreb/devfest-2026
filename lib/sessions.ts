@@ -1,6 +1,6 @@
-import speakersData from '@/json/speakers.json';
 import sessionsData from '@/json/sessions.json';
 import { siteConfig } from '@/config/site';
+import { getSpeakerRecords, isLive, speakerSeed, validateSchedule, type SpeakerRecord } from '@/lib/speakers';
 
 /**
  * Conference Sessions API data layer.
@@ -10,13 +10,15 @@ import { siteConfig } from '@/config/site';
  * `getPublishedSession()`, so the embargo rules live here and nowhere else.
  *
  * Visibility rules:
- *  - Presenters with `isPublishable: false` are dropped. A session with no publishable presenter is hidden.
+ *  - Presenters who are not live (`isLive()` in lib/speakers.ts: `isPublishable` plus the optional
+ *    `publishAt` / `unpublishAt` window) are dropped. A session with no publishable presenter is hidden.
  *  - A session without a complete schedule (room + startTime + endTime) is hidden, because the API
  *    contract defines all three as non-null strings.
  *  - Title/description default to the first listed speaker's talk. If that speaker is embargoed and
  *    the session doesn't set both itself, the session is hidden so the embargoed talk can't leak.
  *
- * Invalid data throws when this module is first imported, so a bad sessions.json fails the build.
+ * Invalid data throws when this module is first imported (checked against the JSON snapshot), so a bad
+ * sessions.json fails the build. The loaded speakers are validated again on every load.
  */
 
 export const SESSION_TYPES = ['talk', 'workshop'] as const;
@@ -24,15 +26,6 @@ export type SessionType = (typeof SESSION_TYPES)[number];
 
 // Photos are served from /public, so the API needs absolute URLs. Same base URL as the /builders docs.
 const PUBLIC_BASE_URL = siteConfig.url;
-
-type SpeakerRecord = {
-    speakerName: string;
-    company?: string;
-    name: string;
-    info: string;
-    imgSrc?: string;
-    isPublishable: boolean;
-};
 
 type SessionRecord = {
     id: string;
@@ -68,14 +61,13 @@ export type EventInfo = {
     timezone: string;
 };
 
-const speakerRecords = speakersData.speakers as SpeakerRecord[];
 const sessionRecords = sessionsData.sessions as SessionRecord[];
 
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // ISO 8601 with an explicit offset, e.g. 2026-12-05T10:00:00+01:00
 const OFFSET_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
 
-function validate() {
+function validate(speakerRecords: SpeakerRecord[]) {
     const problems: string[] = [];
     const speakerNames = new Set<string>();
     const ids = new Set<string>();
@@ -85,6 +77,7 @@ function validate() {
             problems.push(`speakers.json: duplicate speakerName "${speaker.speakerName}"`);
         }
         speakerNames.add(speaker.speakerName);
+        problems.push(...validateSchedule(speaker));
     }
 
     for (const session of sessionRecords) {
@@ -132,9 +125,15 @@ function validate() {
     }
 }
 
-validate();
+validate(speakerSeed);
 
-const speakersByName = new Map(speakerRecords.map((speaker) => [speaker.speakerName, speaker]));
+type SpeakerMap = Map<string, SpeakerRecord>;
+
+async function loadSpeakers(): Promise<SpeakerMap> {
+    const records = await getSpeakerRecords();
+    validate(records);
+    return new Map(records.map((speaker) => [speaker.speakerName, speaker]));
+}
 
 function toPresenter(speaker: SpeakerRecord): Presenter {
     return {
@@ -144,17 +143,17 @@ function toPresenter(speaker: SpeakerRecord): Presenter {
     };
 }
 
-function toPublicSession(record: SessionRecord): Session | null {
+function toPublicSession(record: SessionRecord, speakersByName: SpeakerMap, now: Date): Session | null {
     const { room, startTime, endTime } = record;
     if (!room || !startTime || !endTime) return null;
 
     const speakers = record.speakers.map((name) => speakersByName.get(name)!);
-    const publishable = speakers.filter((speaker) => speaker.isPublishable);
+    const publishable = speakers.filter((speaker) => isLive(speaker, now));
     if (publishable.length === 0) return null;
 
     const primary = speakers[0];
     const needsPrimary = record.title === undefined || record.description === undefined;
-    if (needsPrimary && !primary.isPublishable) return null;
+    if (needsPrimary && !isLive(primary, now)) return null;
 
     return {
         id: record.id,
@@ -176,17 +175,20 @@ export function getEvent(): EventInfo {
 }
 
 /** Publicly visible sessions in chronological order, optionally limited to one type. */
-export function getPublishedSessions(type?: SessionType): Session[] {
+export async function getPublishedSessions(type?: SessionType, now: Date = new Date()): Promise<Session[]> {
+    const speakersByName = await loadSpeakers();
     return sessionRecords
-        .map(toPublicSession)
+        .map((record) => toPublicSession(record, speakersByName, now))
         .filter((session): session is Session => session !== null && (!type || session.type === type))
         .sort(byStartThenId);
 }
 
 /** A single publicly visible session. Unknown, embargoed and unscheduled ids all return undefined. */
-export function getPublishedSession(id: string): Session | undefined {
+export async function getPublishedSession(id: string, now: Date = new Date()): Promise<Session | undefined> {
     const record = sessionRecords.find((session) => session.id === id);
-    return record ? (toPublicSession(record) ?? undefined) : undefined;
+    if (!record) return undefined;
+    const speakersByName = await loadSpeakers();
+    return toPublicSession(record, speakersByName, now) ?? undefined;
 }
 
 export function isSessionType(value: string): value is SessionType {

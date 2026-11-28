@@ -1,0 +1,226 @@
+import { revalidatePath, updateTag } from 'next/cache';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ADMIN_TOKEN, db, fakeFirebaseAdmin, resetDb, signInAsAdmin, tokens } from './helpers/admin-mocks';
+import { iso, itemDoc, NOW, speaker } from './helpers/fixtures';
+
+vi.mock('@/lib/firebase-admin', () => fakeFirebaseAdmin());
+
+import { listTimetable, updateStageNames, updateTimetableItem, type TimetableAdminData } from '@/app/admin/timetable-actions';
+import { DEFAULT_STAGE_NAMES } from '@/lib/timetable-constants';
+
+const doc = itemDoc;
+
+/** The three seeded documents most tests start from. */
+function seedBasics() {
+    db.seed('timetable', {
+        '1015-talks': doc(),
+        '1015-workshops': doc({ id: 'x', track: 'workshops', speakerName: undefined, title: 'Workshop block' }),
+        '1100-all': doc({ id: 'x', track: 'all', kind: 'general', speakerName: undefined, title: 'Lunch', startTime: '2026-12-05T11:00:00+01:00', endTime: '2026-12-05T12:00:00+01:00' }),
+    });
+    db.seed('speakers', { ada: { ...speaker(), order: 0 } });
+}
+
+function data(result: Awaited<ReturnType<typeof listTimetable>>): TimetableAdminData {
+    if (!result.ok) throw new Error(`expected ok, got: ${result.error}`);
+    return result.data;
+}
+
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    resetDb();
+    signInAsAdmin(vi.stubEnv.bind(vi));
+    tokens.set('stranger', { email: 'stranger@example.com', email_verified: true });
+    vi.mocked(updateTag).mockClear();
+    vi.mocked(revalidatePath).mockClear();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+describe('who may call the timetable actions', () => {
+    it('refuses someone who is not on the allowlist, and writes and revalidates nothing', async () => {
+        seedBasics();
+        const results = await Promise.all([
+            listTimetable('stranger'),
+            updateTimetableItem('stranger', '1015-talks', { isPublishable: false }),
+            updateStageNames('stranger', DEFAULT_STAGE_NAMES),
+            updateTimetableItem(undefined as unknown as string, '1015-talks', { isPublishable: false }),
+        ]);
+        for (const result of results) expect(result.ok).toBe(false);
+        expect(db.writes).toEqual([]);
+        expect(db.read('timetable', '1015-talks')?.isPublishable).toBe(true);
+        expect(updateTag).not.toHaveBeenCalled();
+        expect(revalidatePath).not.toHaveBeenCalled();
+    });
+});
+
+describe('listTimetable', () => {
+    it('returns the items in time order with what visitors currently get and who the presenter is', async () => {
+        seedBasics();
+        db.seed('timetable', {
+            ghost: doc({ speakerName: 'Jasper', track: 'builders', title: 'Typed presenter' }),
+            hiddenSpeaker: doc({ speakerName: 'Grace Hopper', track: 'builders', startTime: '2026-12-05T13:00:00+01:00', endTime: '2026-12-05T13:30:00+01:00' }),
+            unpublished: doc({ isPublishable: false, track: 'builders', startTime: '2026-12-05T14:00:00+01:00', endTime: '2026-12-05T14:30:00+01:00' }),
+            hiddenBreak: doc({ kind: 'break', isPublishable: false, speakerName: undefined, title: 'Break', track: 'talks', startTime: '2026-12-05T15:00:00+01:00', endTime: '2026-12-05T15:15:00+01:00' }),
+        });
+        db.seed('speakers', { grace: { ...speaker({ speakerName: 'Grace Hopper', isPublishable: false }), order: 1 } });
+
+        const { items } = data(await listTimetable(ADMIN_TOKEN));
+        const summary = Object.fromEntries(items.map((i) => [i.id, [i.outcome, i.presenter]]));
+        expect(summary).toMatchObject({
+            '1015-talks': ['shown', 'live'],
+            ghost: ['shown', 'no-record'],
+            hiddenSpeaker: ['tba', 'not-live'],
+            unpublished: ['tba', 'live'],
+            hiddenBreak: ['omitted', 'none'],
+        });
+        const starts = items.map((i) => Date.parse(i.startTime));
+        expect(starts).toEqual([...starts].sort((a, b) => a - b));
+    });
+
+    it('flags overlaps within a column and against full-width items, but not across columns', async () => {
+        seedBasics();
+        db.seed('timetable', {
+            clash: doc({ startTime: '2026-12-05T10:30:00+01:00', endTime: '2026-12-05T11:30:00+01:00' }),
+        });
+        const { items } = data(await listTimetable(ADMIN_TOKEN));
+        const overlaps = Object.fromEntries(items.map((i) => [i.id, [...i.overlaps].sort()]));
+        // 1015-talks (10:15-10:45) and clash (10:30-11:30) share the talks column; clash also runs into the 11:00 full-width lunch.
+        expect(overlaps['1015-talks']).toEqual(['clash']);
+        expect(overlaps.clash).toEqual(['1015-talks', '1100-all']);
+        expect(overlaps['1100-all']).toEqual(['clash']);
+        // The workshops block is a different column and does not touch the lunch.
+        expect(overlaps['1015-workshops']).toEqual([]);
+    });
+
+    it('lists malformed documents separately instead of failing', async () => {
+        seedBasics();
+        db.seed('timetable', { broken: { ...doc(), endTime: 'nope' } });
+        const result = data(await listTimetable(ADMIN_TOKEN));
+        expect(result.items.map((i) => i.id)).not.toContain('broken');
+        expect(result.invalid).toEqual([{ id: 'broken', problems: expect.arrayContaining([expect.stringContaining('endTime')]) }]);
+    });
+
+    it('returns the stored stage names, or the defaults', async () => {
+        seedBasics();
+        expect(data(await listTimetable(ADMIN_TOKEN)).stageNames).toEqual(DEFAULT_STAGE_NAMES);
+        db.seed('settings', { timetable: { stageNames: { talks: 'Main stage' } } });
+        expect(data(await listTimetable(ADMIN_TOKEN)).stageNames).toEqual({ ...DEFAULT_STAGE_NAMES, talks: 'Main stage' });
+    });
+});
+
+describe('updateTimetableItem', () => {
+    beforeEach(seedBasics);
+
+    it('flips the publish switch, expires the cache and rebuilds /agenda', async () => {
+        const result = await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { isPublishable: false });
+        expect(data(result).items.find((i) => i.id === '1015-talks')).toMatchObject({ isPublishable: false, outcome: 'tba' });
+        expect(db.read('timetable', '1015-talks')?.isPublishable).toBe(false);
+        expect(updateTag).toHaveBeenCalledWith('timetable');
+        expect(revalidatePath).toHaveBeenCalledWith('/agenda');
+    });
+
+    it('moves an item to another stage and changes its times', async () => {
+        await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { track: 'builders', startTime: '2026-12-05T16:00:00+01:00', endTime: '2026-12-05T16:30:00+01:00' });
+        expect(db.read('timetable', '1015-talks')).toMatchObject({ track: 'builders', startTime: '2026-12-05T16:00:00+01:00', endTime: '2026-12-05T16:30:00+01:00' });
+    });
+
+    it('trims text, and clears title, description or presenter when emptied or null (the field is removed)', async () => {
+        await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { title: '  New title  ', description: ' About ' });
+        expect(db.read('timetable', '1015-talks')).toMatchObject({ title: 'New title', description: 'About' });
+
+        await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { description: '   ', title: null });
+        expect(db.read('timetable', '1015-talks')).not.toHaveProperty('description');
+        expect(db.read('timetable', '1015-talks')).not.toHaveProperty('title');
+    });
+
+    it('allows overlaps (moving a block passes through them) and reports them', async () => {
+        const result = await updateTimetableItem(ADMIN_TOKEN, '1015-workshops', { track: 'talks' });
+        expect(data(result).items.find((i) => i.id === '1015-workshops')?.overlaps).toContain('1015-talks');
+    });
+
+    it('refuses an end before the start, with a readable message, and writes nothing', async () => {
+        const result = await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { endTime: '2026-12-05T10:00:00+01:00' });
+        expect(result).toEqual({ ok: false, error: 'End time must be after start time.' });
+        expect(db.writes).toEqual([]);
+        expect(updateTag).not.toHaveBeenCalled();
+    });
+
+    it('refuses times without an offset and unknown stages', async () => {
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { startTime: '2026-12-05T10:00:00' })).toMatchObject({ ok: false, error: expect.stringContaining('Start time') });
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { track: 'main' as never })).toEqual({ ok: false, error: 'Choose a stage.' });
+        expect(db.writes).toEqual([]);
+    });
+
+    it('refuses to leave an item with neither a title nor a presenter', async () => {
+        const result = await updateTimetableItem(ADMIN_TOKEN, '1015-workshops', { title: null });
+        expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/title or a speakerName/i) });
+        expect(db.read('timetable', '1015-workshops')?.title).toBe('Workshop block');
+    });
+
+    it('refuses over-long text and non-text values', async () => {
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { title: 'x'.repeat(201) })).toEqual({ ok: false, error: 'Title is too long (max 200 characters).' });
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { description: 'x'.repeat(501) })).toEqual({ ok: false, error: 'Description is too long (max 500 characters).' });
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { speakerName: 'x'.repeat(81) })).toMatchObject({ ok: false });
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { title: 5 as never })).toEqual({ ok: false, error: 'Title must be text.' });
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { isPublishable: 'yes' as never })).toMatchObject({ ok: false });
+        expect(db.writes).toEqual([]);
+    });
+
+    it('refuses fields outside the allowlist, so a forged request cannot rewrite a document', async () => {
+        const result = await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { kind: 'break', order: 0 } as never);
+        expect(result).toEqual({ ok: false, error: 'Cannot change "kind".' });
+        expect(db.writes).toEqual([]);
+    });
+
+    it('refuses an empty change, an unknown item, and ids that are not plain document ids', async () => {
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', {})).toEqual({ ok: false, error: 'Nothing to change.' });
+        expect(await updateTimetableItem(ADMIN_TOKEN, 'nope', { isPublishable: true })).toEqual({ ok: false, error: 'Item not found.' });
+        for (const id of ['a/b', '../x', 'UPPER', '', 'with space']) {
+            expect(await updateTimetableItem(ADMIN_TOKEN, id, { isPublishable: true })).toEqual({ ok: false, error: 'Invalid item.' });
+        }
+        expect(await updateTimetableItem(ADMIN_TOKEN, '1015-talks', null as never)).toEqual({ ok: false, error: 'Invalid change.' });
+    });
+
+    it('turns a session into "To be announced" for the public when its speaker goes hidden, without touching the item', async () => {
+        db.seed('speakers', { ada: { ...speaker({ isPublishable: false }), order: 0 } });
+        const { items } = data(await listTimetable(ADMIN_TOKEN));
+        expect(items.find((i) => i.id === '1015-talks')).toMatchObject({ isPublishable: true, outcome: 'tba', presenter: 'not-live' });
+    });
+
+    it('keeps working relative to a reveal time (a scheduled speaker becomes shown at that moment)', async () => {
+        db.seed('speakers', { ada: { ...speaker({ publishAt: iso(1) }), order: 0 } });
+        expect(data(await listTimetable(ADMIN_TOKEN)).items.find((i) => i.id === '1015-talks')?.outcome).toBe('tba');
+        vi.setSystemTime(new Date(NOW.getTime() + 3_600_000));
+        expect(data(await listTimetable(ADMIN_TOKEN)).items.find((i) => i.id === '1015-talks')?.outcome).toBe('shown');
+    });
+});
+
+describe('updateStageNames', () => {
+    beforeEach(seedBasics);
+
+    it('saves trimmed names with inner whitespace collapsed, keeps other settings, and expires the cache', async () => {
+        db.seed('settings', { timetable: { somethingElse: 1 } });
+        const result = await updateStageNames(ADMIN_TOKEN, { talks: '  Main   stage ', workshops: 'Labs', builders: 'Builders' });
+        expect(data(result).stageNames).toEqual({ talks: 'Main stage', workshops: 'Labs', builders: 'Builders' });
+        expect(db.read('settings', 'timetable')).toMatchObject({ somethingElse: 1, stageNames: { talks: 'Main stage' } });
+        expect(updateTag).toHaveBeenCalledWith('timetable');
+        expect(revalidatePath).toHaveBeenCalledWith('/agenda');
+    });
+
+    it('needs a name for every stage, and no name over the limit', async () => {
+        expect(await updateStageNames(ADMIN_TOKEN, { ...DEFAULT_STAGE_NAMES, workshops: '   ' })).toEqual({ ok: false, error: 'Every stage needs a name.' });
+        expect(await updateStageNames(ADMIN_TOKEN, { talks: 'x', workshops: 'y' } as never)).toEqual({ ok: false, error: 'Every stage needs a name.' });
+        expect(await updateStageNames(ADMIN_TOKEN, { ...DEFAULT_STAGE_NAMES, builders: 'x'.repeat(61) })).toEqual({
+            ok: false,
+            error: 'Stage names can be at most 60 characters.',
+        });
+        expect(await updateStageNames(ADMIN_TOKEN, null as never)).toEqual({ ok: false, error: 'Invalid names.' });
+        expect(db.writes).toEqual([]);
+        expect(updateTag).not.toHaveBeenCalled();
+    });
+});

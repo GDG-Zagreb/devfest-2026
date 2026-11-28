@@ -1,0 +1,148 @@
+'use client';
+
+import { useState } from 'react';
+
+import type { AdminSpeaker, SpeakerInput, SpeakerPatch } from '@/app/admin/actions';
+import { PublishStatusBadge } from '@/components/admin/publish-status-badge';
+import { VisibilityDialog } from '@/components/admin/visibility-dialog';
+import { SpeakerFormDialog, type SpeakerFormTarget } from '@/components/admin/speaker-form-dialog';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { MAX_FEATURED } from '@/lib/speaker-constants';
+import { formatZagreb } from '@/lib/zagreb-time';
+
+/** "Reveals 1 Dec 2026, 09:00" under the badge of a speaker waiting for their reveal. */
+function revealNote(speaker: AdminSpeaker): string {
+    return speaker.status === 'scheduled' && speaker.publishAt ? `Reveals ${formatZagreb(speaker.publishAt)}` : '';
+}
+
+type Props = {
+    speakers: AdminSpeaker[];
+    /** Resolves to an error message, or null when the change was saved. */
+    onUpdate: (id: string, patch: SpeakerPatch) => Promise<string | null>;
+    /** Create (id null) or edit a speaker's text fields. Resolves to an error message, or null when saved. */
+    onSave: (id: string | null, input: SpeakerInput) => Promise<string | null>;
+    /** Loads a speaker's stored photo as a data URL for the edit form. */
+    onLoadPhoto: (id: string) => Promise<string | null>;
+    onRefresh: () => Promise<void>;
+};
+
+export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefresh }: Props) {
+    const [busyId, setBusyId] = useState<string | null>(null);
+    const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
+    const [managing, setManaging] = useState<AdminSpeaker | null>(null);
+    const [editing, setEditing] = useState<SpeakerFormTarget | null>(null);
+
+    const featuredCount = speakers.filter((speaker) => speaker.isFeatured).length;
+
+    const change = async (id: string, patch: SpeakerPatch) => {
+        setBusyId(id);
+        setRowError(null);
+        const message = await onUpdate(id, patch);
+        if (message) setRowError({ id, message });
+        setBusyId(null);
+        return message;
+    };
+
+    return (
+        <div>
+            <div className='mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground'>
+                <p>
+                    {speakers.length} speakers, {featuredCount} of {MAX_FEATURED} featured. Changes show on the site
+                    straight away; the public API can lag up to a minute.
+                </p>
+                <div className='flex gap-2'>
+                    <Button variant='outline' size='sm' onClick={() => void onRefresh()}>
+                        Refresh
+                    </Button>
+                    <Button size='sm' onClick={() => setEditing({ mode: 'create' })}>
+                        Add speaker
+                    </Button>
+                </div>
+            </div>
+
+            <div className='overflow-x-auto rounded-2xl border'>
+                <table className='w-full min-w-[640px] text-left text-sm'>
+                    <thead className='border-b bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground'>
+                        <tr>
+                            <th scope='col' className='px-4 py-3'>Speaker</th>
+                            <th scope='col' className='px-4 py-3'>Status</th>
+                            <th scope='col' className='px-4 py-3'>Published</th>
+                            <th scope='col' className='px-4 py-3'>Featured</th>
+                            <th scope='col' className='px-4 py-3'>
+                                <span className='sr-only'>Visibility</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {speakers.map((speaker) => {
+                            const busy = busyId === speaker.id;
+                            const featureBlocked = !speaker.isFeatured && featuredCount >= MAX_FEATURED;
+
+                            return (
+                                <tr key={speaker.id} className='border-b last:border-0 align-top'>
+                                    <td className='px-4 py-3'>
+                                        <div className='font-semibold'>{speaker.speakerName}</div>
+                                        <button
+                                            type='button'
+                                            className='text-xs font-medium text-accent-blue underline-offset-2 hover:underline'
+                                            onClick={() => setEditing({ mode: 'edit', speaker })}
+                                        >
+                                            Edit details
+                                        </button>
+                                        <div className='line-clamp-2 max-w-xs text-xs text-muted-foreground'>
+                                            {speaker.type ? `${speaker.type}: ` : ''}
+                                            {speaker.title}
+                                        </div>
+                                        {rowError?.id === speaker.id && (
+                                            <p role='alert' className='mt-1 max-w-xs text-xs text-destructive'>
+                                                {rowError.message}
+                                            </p>
+                                        )}
+                                    </td>
+                                    <td className='px-4 py-3'>
+                                        <PublishStatusBadge status={speaker.status} />
+                                        {revealNote(speaker) && (
+                                            <div className='mt-1 max-w-[12rem] text-xs text-muted-foreground'>{revealNote(speaker)}</div>
+                                        )}
+                                    </td>
+                                    <td className='px-4 py-3'>
+                                        <Switch
+                                            aria-label={`Published: ${speaker.speakerName}`}
+                                            checked={speaker.isPublishable}
+                                            disabled={busy}
+                                            onCheckedChange={(checked) => void change(speaker.id, { isPublishable: checked })}
+                                        />
+                                    </td>
+                                    <td className='px-4 py-3'>
+                                        <Switch
+                                            aria-label={`Featured: ${speaker.speakerName}`}
+                                            title={featureBlocked ? `Already ${MAX_FEATURED} featured. Turn one off first.` : undefined}
+                                            checked={speaker.isFeatured}
+                                            disabled={busy || featureBlocked}
+                                            onCheckedChange={(checked) => void change(speaker.id, { isFeatured: checked })}
+                                        />
+                                    </td>
+                                    <td className='px-4 py-3'>
+                                        <Button variant='outline' size='sm' disabled={busy} onClick={() => setManaging(speaker)}>
+                                            Visibility
+                                        </Button>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
+
+            <SpeakerFormDialog target={editing} onClose={() => setEditing(null)} onSave={onSave} onLoadPhoto={onLoadPhoto} />
+
+            <VisibilityDialog
+                speaker={managing}
+                featureBlocked={featuredCount >= MAX_FEATURED}
+                onClose={() => setManaging(null)}
+                onSave={(id, patch) => change(id, patch)}
+            />
+        </div>
+    );
+}

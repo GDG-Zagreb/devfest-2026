@@ -16,27 +16,22 @@ import {
     SpeakerDetails,
     type SpeakerEntry,
 } from '@/components/speakers/speaker-tile';
-import speakersData from '@/json/speakers.json';
+import { featuredLayout } from '@/lib/featured-layout';
+import { isUploadedPhoto } from '@/lib/speaker-constants';
 import { cn } from '@/lib/utils';
 
-const MAX_FEATURED = 3;
+type FeaturedSpeakersProps = {
+    /** Already filtered server-side: live (published + schedule) and featured, max MAX_FEATURED. */
+    speakers: SpeakerEntry[];
+};
 
-// isPublishable is required as well, so an embargoed speaker never leaks onto the landing page.
-const featuredSpeakers: SpeakerEntry[] = speakersData.speakers
-    .filter((speaker) => speaker.isFeatured && speaker.isPublishable)
-    .slice(0, MAX_FEATURED);
-
-// Placeholders only fill the row the cards sit in, so they never add vertical scrolling on small screens.
-// Slots 0-1 exist in the 2-column (md) row, slot 2 only in the 3-column (lg) row; mobile shows none.
-const placeholderSlots = Array.from(
-    { length: MAX_FEATURED - featuredSpeakers.length },
-    (_, offset) => featuredSpeakers.length + offset
-);
-
-export default function FeaturedSpeakers() {
+export default function FeaturedSpeakers({ speakers: featuredSpeakers }: FeaturedSpeakersProps) {
     if (featuredSpeakers.length === 0) {
         return null;
     }
+
+    const count = featuredSpeakers.length;
+    const { centerLast, placeholders } = featuredLayout(count);
 
     return (
         <section className='py-16'>
@@ -69,8 +64,9 @@ export default function FeaturedSpeakers() {
                                         type='button'
                                         className={cn(
                                             'group mb-6 row-span-5 grid grid-rows-subgrid overflow-hidden rounded-3xl border bg-white/60 text-left transition-colors focus:outline-hidden focus-visible:ring-2 dark:bg-gray-900/40',
-                                            // With 3 speakers the last card sits alone in the 2-column row: centre it.
-                                            index === 2 &&
+                                            // A lone last card in the 2-column row is centred (see centerLast).
+                                            centerLast &&
+                                                index === count - 1 &&
                                                 'md:col-span-2 md:w-[calc(50%-0.75rem)] md:justify-self-center lg:col-span-1 lg:w-auto lg:justify-self-stretch',
                                             accent.card
                                         )}
@@ -78,6 +74,7 @@ export default function FeaturedSpeakers() {
                                         <div className='relative aspect-4/5 w-full overflow-hidden bg-muted'>
                                             <Image
                                                 src={speaker.imgSrc}
+                                                unoptimized={isUploadedPhoto(speaker.imgSrc)}
                                                 alt={speaker.speakerName}
                                                 fill
                                                 sizes='(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw'
@@ -134,12 +131,8 @@ export default function FeaturedSpeakers() {
                             </Dialog>
                         );
                     })}
-                    {placeholderSlots.map((slot) => (
-                        <SpeakerPlaceholder
-                            key={`placeholder-${slot}`}
-                            variant='featured'
-                            className={slot < 2 ? 'hidden md:grid' : 'hidden lg:grid'}
-                        />
+                    {placeholders.map(({ offset, className }) => (
+                        <SpeakerPlaceholder key={`placeholder-${offset}`} variant='featured' className={className} />
                     ))}
                 </div>
 

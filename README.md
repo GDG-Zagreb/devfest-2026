@@ -23,6 +23,7 @@ npm run dev          # Start development server
 npm run build        # Build for production
 npm run start        # Start production server
 npm run lint         # Run ESLint
+npm test             # Run the unit tests (Vitest; no Firebase needed)
 npm run type-check   # Run TypeScript type checking
 npm run type-check:watch  # Run type checking in watch mode
 ```
@@ -91,7 +92,7 @@ Built with modern design patterns:
 - **Next.js Image** optimization
 
 ### Featured Components
-- **FeaturedSpeakers**: Landing page spotlight cards for up to 3 speakers with `isFeatured` and `isPublishable`; hidden when there are none, "To be announced" placeholders fill the row on larger screens when there are fewer than 3
+- **FeaturedSpeakers**: Landing page spotlight cards for up to `MAX_FEATURED` speakers (`lib/speaker-constants.ts`) with `isFeatured` and `isPublishable`; hidden when there are none, "To be announced" placeholders fill the row on larger screens when there are fewer than 3
 - **SpeakerTile / SpeakerDetails / SpeakerPlaceholder** (`components/speakers/`): Speaker card, bio and talk dialog, and placeholder used on `/speakers` and the landing page
 - **SpeakerCard**: Accordion-style speaker profiles used by the archive pages
 - **ImageGallery / ImageMarquee**: Responsive photo gallery and marquee band
@@ -111,7 +112,7 @@ Supports multiple conference years with backward compatibility:
 - `2024/` - Referential speaker system
 - `2025/` - Last archived edition (speakers and both stage schedules)
 
-The current edition (2026) lives in `json/speakers.json`. Speakers stay hidden until `isPublishable` is `true`, and `isFeatured` adds them to the landing page (max 3). The schedule lives in `json/sessions.json` and is exposed as a public JSON API (`/api/sessions`, `/api/sessions?type=talk|workshop`, `/api/sessions/{id}`); a session appears there once its speaker is publishable and it has a room and times. See [`speakers-and-stages.md`](./speakers-and-stages.md).
+The current edition (2026) lives in `json/speakers.json`. Speakers stay hidden until `isPublishable` is `true`, and `isFeatured` adds them to the landing page (up to `MAX_FEATURED`). The schedule lives in `json/sessions.json` and is exposed as a public JSON API (`/api/sessions`, `/api/sessions?type=talk|workshop`, `/api/sessions/{id}`); a session appears there once its speaker is publishable and it has a room and times. See [`speakers-and-stages.md`](./speakers-and-stages.md).
 
 ### Responsive Design
 - **Mobile-first** approach
