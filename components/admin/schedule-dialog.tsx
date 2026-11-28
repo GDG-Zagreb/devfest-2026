@@ -21,7 +21,7 @@ const inputClass =
 export function ScheduleDialog({ speaker, onClose, onSave }: Props) {
     return (
         <Dialog open={speaker !== null} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
+            <DialogContent className='p-6'>
                 {/* Keyed so the fields reset for each speaker. */}
                 {speaker && <ScheduleForm key={speaker.id} speaker={speaker} onClose={onClose} onSave={onSave} />}
             </DialogContent>
@@ -57,7 +57,7 @@ function ScheduleForm({ speaker, onClose, onSave }: Omit<Props, 'speaker'> & { s
     return (
         <div className='space-y-4'>
             <div>
-                <DialogTitle className='text-lg'>Schedule {speaker.speakerName}</DialogTitle>
+                <DialogTitle className='pr-8 text-lg'>Schedule {speaker.speakerName}</DialogTitle>
                 <DialogDescription className='mt-1'>
                     Times are Croatian time (Europe/Zagreb). Leave a field empty for no limit. The site checks every
                     minute or so, so a reveal can lag by up to a minute.

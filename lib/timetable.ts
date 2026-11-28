@@ -1,14 +1,17 @@
 import { unstable_cache } from 'next/cache';
 
 import timetableData from '@/json/timetable.json';
-import { getDb, isFirestoreConfigured } from '@/lib/firebase-admin';
-import { getSpeakerRecords, isLive, OFFSET_TIME_PATTERN, type SpeakerRecord } from '@/lib/speakers';
+import { getDb, isFirestoreConfigured, seedFallbackAllowed } from '@/lib/firebase-admin';
+import { DEFAULT_STAGE_NAMES, MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
+import type { SpeakerEntry } from '@/components/speakers/speaker-tile';
+import { getSpeakerRecords, isLive, OFFSET_TIME_PATTERN, toEntry, type SpeakerRecord } from '@/lib/speakers';
 
 /**
  * The conference timetable (the grid on /agenda).
  *
- * Source: the Firestore `timetable` collection when credentials are configured, otherwise (or when Firestore
- * fails or is empty) the JSON snapshot in json/timetable.json. Cached like the speakers: 1 h TTL, tag
+ * Source of truth: the Firestore `timetable` collection. json/timetable.json is seed data only, read at
+ * runtime just on a developer machine without credentials (`seedFallbackAllowed`). When Firestore is
+ * configured but fails or is empty, nothing is shown. Cached like the speakers: 1 h TTL, tag
  * `TIMETABLE_CACHE_TAG`, so whatever writes the collection must call `updateTag(TIMETABLE_CACHE_TAG)`.
  *
  * Embargo: an item names its presenter in `speakerName`. When that matches a speaker record, the item is only
@@ -50,6 +53,8 @@ export type PublicTimetableItem = {
     title: string;
     description?: string;
     presenter?: { name: string; role?: string };
+    /** Full public profile (photo, bio, talk) for the details modal. Only set when the item links to a live speaker. */
+    speaker?: SpeakerEntry;
     /** True for a session slot whose content is not public yet. */
     tba: boolean;
 };
@@ -89,11 +94,11 @@ function assertSnapshotValid(records: TimetableRecord[]) {
         ids.add(record.id);
         problems.push(...validateTimetableRecord(record as unknown as Record<string, unknown>).map((problem) => `"${record.id}": ${problem}`));
     }
-    if (problems.length > 0) throw new Error(`Invalid timetable.json:\n - ${problems.join('\n - ')}`);
+    if (problems.length > 0) throw new Error(`Invalid timetable.json seed:\n - ${problems.join('\n - ')}`);
 }
 
-const timetableSnapshot = timetableData.items as TimetableRecord[];
-assertSnapshotValid(timetableSnapshot);
+const timetableSeed = timetableData.items as TimetableRecord[];
+assertSnapshotValid(timetableSeed);
 
 const loadTimetableFromFirestore = unstable_cache(
     async (): Promise<TimetableRecord[]> => {
@@ -119,19 +124,40 @@ const loadTimetableFromFirestore = unstable_cache(
 
 /** All timetable records, including hidden ones. Never expose these directly. */
 export async function getTimetableRecords(): Promise<TimetableRecord[]> {
-    if (!isFirestoreConfigured()) return timetableSnapshot;
+    if (!isFirestoreConfigured()) {
+        if (seedFallbackAllowed()) return timetableSeed;
+        console.error('Firestore is not configured (set FIREBASE_SERVICE_ACCOUNT); showing no timetable.');
+        return [];
+    }
 
     try {
-        const records = await loadTimetableFromFirestore();
-        // An empty collection means "not seeded yet", not "no schedule": keep the site showing the snapshot.
-        return records.length > 0 ? records : timetableSnapshot;
+        return await loadTimetableFromFirestore();
     } catch (error) {
-        console.error('Firestore timetable read failed, using json/timetable.json fallback:', error);
-        return timetableSnapshot;
+        // Fail closed: an old snapshot could reveal a session or speaker that was unpublished.
+        console.error('Firestore timetable read failed; showing no timetable:', error);
+        return [];
     }
 }
 
 const TRACK_RANK: Record<Track, number> = { all: 0, talks: 1, workshops: 2, builders: 3 };
+
+export type ItemOutcome = 'shown' | 'tba' | 'omitted';
+
+/**
+ * What visitors get for one record: the item itself, a "To be announced" slot, or nothing. The single place
+ * the embargo rule for the timetable lives, used by the public grid and by the admin list so they cannot drift.
+ * `speaker` is the speaker record the item's `speakerName` matches, if any.
+ */
+export function itemOutcome(record: TimetableRecord, speaker: SpeakerRecord | undefined, now: Date = new Date()): ItemOutcome {
+    if (record.isPublishable && (!speaker || isLive(speaker, now))) return 'shown';
+    return record.kind === 'session' ? 'tba' : 'omitted';
+}
+
+/** Looks up the speaker record an item points at (case-insensitive name match). */
+export function speakerMap(speakers: SpeakerRecord[]): (name: string | undefined) => SpeakerRecord | undefined {
+    const byName = new Map(speakers.map((speaker) => [speaker.speakerName.toLowerCase(), speaker]));
+    return (name) => (name ? byName.get(name.toLowerCase()) : undefined);
+}
 
 /** Pure core of getPublicTimetable(), exported for tests. See the embargo note at the top of this file. */
 export function buildPublicTimetable(
@@ -139,15 +165,15 @@ export function buildPublicTimetable(
     speakers: SpeakerRecord[],
     now: Date = new Date()
 ): PublicTimetableItem[] {
-    const speakersByName = new Map(speakers.map((speaker) => [speaker.speakerName.toLowerCase(), speaker]));
+    const findSpeaker = speakerMap(speakers);
 
     const items: PublicTimetableItem[] = [];
     for (const record of records) {
-        const speaker = record.speakerName ? speakersByName.get(record.speakerName.toLowerCase()) : undefined;
-        const visible = record.isPublishable && (!speaker || isLive(speaker, now));
+        const speaker = findSpeaker(record.speakerName);
+        const outcome = itemOutcome(record, speaker, now);
         const base = { id: record.id, track: record.track, kind: record.kind, startTime: record.startTime, endTime: record.endTime };
 
-        if (visible) {
+        if (outcome === 'shown') {
             items.push({
                 ...base,
                 title: record.title?.trim() || speaker?.name || '',
@@ -155,9 +181,11 @@ export function buildPublicTimetable(
                 presenter: record.speakerName
                     ? { name: speaker?.speakerName ?? record.speakerName, role: speaker?.speakerInfo }
                     : undefined,
+                // `speaker` exists only here, so a hidden or unpublished speaker never reaches the page.
+                speaker: speaker ? toEntry(speaker) : undefined,
                 tba: false,
             });
-        } else if (record.kind === 'session') {
+        } else if (outcome === 'tba') {
             items.push({ ...base, title: 'To be announced', tba: true });
         }
     }
@@ -165,6 +193,37 @@ export function buildPublicTimetable(
     return items.sort(
         (a, b) => Date.parse(a.startTime) - Date.parse(b.startTime) || TRACK_RANK[a.track] - TRACK_RANK[b.track]
     );
+}
+
+const loadStageNamesFromFirestore = unstable_cache(
+    async (): Promise<StageNames> => {
+        const doc = await getDb().collection('settings').doc('timetable').get();
+        return parseStageNames(doc.data()?.stageNames);
+    },
+    ['timetable-stage-names'],
+    { tags: [TIMETABLE_CACHE_TAG], revalidate: CACHE_SECONDS }
+);
+
+/** Fills gaps with the defaults, so a missing or half-filled document still gives three usable names. */
+export function parseStageNames(value: unknown): StageNames {
+    const raw = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+    const names = { ...DEFAULT_STAGE_NAMES };
+    for (const track of STAGE_TRACKS) {
+        const name = typeof raw[track] === 'string' ? (raw[track] as string).trim() : '';
+        if (name && name.length <= MAX_STAGE_NAME) names[track] = name;
+    }
+    return names;
+}
+
+/** The column headings of /agenda. Not embargoed, so a read failure just means the defaults. */
+export async function getStageNames(): Promise<StageNames> {
+    if (!isFirestoreConfigured()) return DEFAULT_STAGE_NAMES;
+    try {
+        return await loadStageNamesFromFirestore();
+    } catch (error) {
+        console.error('Firestore stage names read failed; using the defaults:', error);
+        return DEFAULT_STAGE_NAMES;
+    }
 }
 
 /** What visitors may see right now, in time order. */

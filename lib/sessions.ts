@@ -1,6 +1,6 @@
 import sessionsData from '@/json/sessions.json';
 import { siteConfig } from '@/config/site';
-import { getSpeakerRecords, isLive, speakerSnapshot, validateSchedule, type SpeakerRecord } from '@/lib/speakers';
+import { getSpeakerRecords, isLive, speakerSeed, validateSchedule, type SpeakerRecord } from '@/lib/speakers';
 
 /**
  * Conference Sessions API data layer.
@@ -125,7 +125,7 @@ function validate(speakerRecords: SpeakerRecord[]) {
     }
 }
 
-validate(speakerSnapshot);
+validate(speakerSeed);
 
 type SpeakerMap = Map<string, SpeakerRecord>;
 

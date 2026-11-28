@@ -1,4 +1,4 @@
-import speakers from '@/json/speakers.json';
+import speakers2025 from '@/json/archive/2025/speakers.json';
 import speakers2024 from '@/json/archive/2024/speakers.json';
 import speakers2023 from '@/json/archive/2023/speakers.json';
 
@@ -31,7 +31,7 @@ export type EnhancedScheduleItem = ScheduleItem & {
 };
 
 /**
- * Get speaker data by name from speakers.json (current year or specified archive year)
+ * Get speaker data by name from the archive speaker files
  */
 export function getSpeakerByName(speakerName: string, year?: string): BaseSpeaker | undefined {
     switch(year) {
@@ -66,8 +66,9 @@ export function getSpeakerByName(speakerName: string, year?: string): BaseSpeake
             }
             return undefined;
         default:
-            // For current year (2025), we need to return BaseSpeaker (without isFeatured)
-            const currentSpeaker = speakers.speakers.find((speaker) =>
+            // 2025 and anything unspecified: the 2025 archive. The live 2026 speakers come from Firestore (lib/speakers.ts)
+            // and must never be read from a JSON file here.
+            const currentSpeaker = speakers2025.speakers.find((speaker) =>
                 speaker.speakerName === speakerName
             );
             if (currentSpeaker) {
@@ -85,7 +86,7 @@ export function getSpeakerByName(speakerName: string, year?: string): BaseSpeake
 }
 
 /**
- * Enhance schedule items by merging speaker data from speakers.json
+ * Enhance schedule items by merging speaker data from the archive speaker files
  */
 export function enhanceScheduleWithSpeakers(schedule: ScheduleItem[], year?: string): EnhancedScheduleItem[] {
     return schedule.map((item: ScheduleItem) => {
@@ -130,7 +131,7 @@ export function getAllSpeakers(year?: string): BaseSpeaker[] {
             }));
         default:
             // For current year, map to new field names
-            return speakers.speakers.map((speaker) => ({
+            return speakers2025.speakers.map((speaker) => ({
                 type: speaker.type,
                 speakerName: speaker.speakerName,
                 speakerJobTitle: speaker.speakerInfo,

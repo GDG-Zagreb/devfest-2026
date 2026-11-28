@@ -12,8 +12,18 @@ import {
     type SpeakerInput,
     type SpeakerPatch,
 } from '@/app/admin/actions';
+import {
+    listTimetable,
+    updateStageNames,
+    updateTimetableItem,
+    type TimetableAdminData,
+    type TimetablePatch,
+} from '@/app/admin/timetable-actions';
+import type { StageNames } from '@/lib/timetable-constants';
 import { SpeakersTable } from '@/components/admin/speakers-table';
+import { TimetableTable } from '@/components/admin/timetable-table';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getFirebaseAuth } from '@/lib/firebase-client';
 
 type Session = { state: 'loading' } | { state: 'signed-out' } | { state: 'signed-in'; user: User };
@@ -22,12 +32,14 @@ type Session = { state: 'loading' } | { state: 'signed-out' } | { state: 'signed
 export function AdminApp() {
     const [session, setSession] = useState<Session>({ state: 'loading' });
     const [speakers, setSpeakers] = useState<AdminSpeaker[] | null>(null);
+    const [timetable, setTimetable] = useState<TimetableAdminData | null>(null);
     const [denied, setDenied] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         return onAuthStateChanged(getFirebaseAuth(), (user) => {
             setSpeakers(null);
+            setTimetable(null);
             setDenied(null);
             setError(null);
             setSession(user ? { state: 'signed-in', user } : { state: 'signed-out' });
@@ -39,14 +51,17 @@ export function AdminApp() {
     const load = useCallback(async () => {
         if (!user) return;
         setError(null);
-        const result = await listSpeakers(await user.getIdToken());
-        if (result.ok) {
-            setSpeakers(result.data);
-        } else if (result.error.includes('not allowed')) {
-            setDenied(result.error);
-        } else {
-            setError(result.error);
+        const token = await user.getIdToken();
+        const [speakerResult, timetableResult] = await Promise.all([listSpeakers(token), listTimetable(token)]);
+        for (const result of [speakerResult, timetableResult]) {
+            if (!result.ok) {
+                if (result.error.includes('not allowed')) setDenied(result.error);
+                else setError(result.error);
+                break;
+            }
         }
+        if (speakerResult.ok) setSpeakers(speakerResult.data);
+        if (timetableResult.ok) setTimetable(timetableResult.data);
     }, [user]);
 
     useEffect(() => {
@@ -68,12 +83,37 @@ export function AdminApp() {
         }
     };
 
+    // A speaker change (hidden, scheduled, new) changes what their timetable items show, so refresh that list too.
+    const reloadTimetable = async () => {
+        if (!user) return;
+        const result = await listTimetable(await user.getIdToken());
+        if (result.ok) setTimetable(result.data);
+    };
+
     // Returns an error message, or null on success, so rows can show it inline.
     const update = async (id: string, patch: SpeakerPatch): Promise<string | null> => {
         if (!user) return 'Not signed in.';
         const result = await updateSpeaker(await user.getIdToken(), id, patch);
         if (!result.ok) return result.error;
         setSpeakers((current) => current?.map((speaker) => (speaker.id === id ? result.data : speaker)) ?? current);
+        void reloadTimetable();
+        return null;
+    };
+
+    // Changes one timetable item; the server returns the whole refreshed list (overlaps depend on the other items).
+    const updateItem = async (id: string, patch: TimetablePatch): Promise<string | null> => {
+        if (!user) return 'Not signed in.';
+        const result = await updateTimetableItem(await user.getIdToken(), id, patch);
+        if (!result.ok) return result.error;
+        setTimetable(result.data);
+        return null;
+    };
+
+    const updateStages = async (names: StageNames): Promise<string | null> => {
+        if (!user) return 'Not signed in.';
+        const result = await updateStageNames(await user.getIdToken(), names);
+        if (!result.ok) return result.error;
+        setTimetable(result.data);
         return null;
     };
 
@@ -88,6 +128,7 @@ export function AdminApp() {
                 ? [...current, result.data]
                 : current.map((speaker) => (speaker.id === id ? result.data : speaker));
         });
+        void reloadTimetable();
         return null;
     };
 
@@ -106,9 +147,9 @@ export function AdminApp() {
             <div className='mx-auto max-w-5xl'>
                 <div className='flex flex-wrap items-center justify-between gap-4'>
                     <div>
-                        <h1 className='text-3xl font-bold'>Speakers admin</h1>
+                        <h1 className='text-3xl font-bold'>Organizer admin</h1>
                         <p className='mt-1 text-sm text-muted-foreground'>
-                            Publish, schedule and feature speakers without a deploy.
+                            Publish speakers and the agenda without a deploy.
                         </p>
                     </div>
                     {user && (
@@ -138,11 +179,27 @@ export function AdminApp() {
                         </div>
                     )}
 
-                    {user && !denied && speakers === null && !error && (
-                        <p className='text-muted-foreground'>Loading speakers…</p>
+                    {user && !denied && (speakers === null || timetable === null) && !error && (
+                        <p className='text-muted-foreground'>Loading…</p>
                     )}
 
-                    {speakers && !denied && <SpeakersTable speakers={speakers} onUpdate={update} onSave={save} onLoadPhoto={loadPhoto} onRefresh={load} />}
+                    {speakers && timetable && !denied && (
+                        <Tabs defaultValue='speakers'>
+                            <TabsList className='mb-4'>
+                                <TabsTrigger value='speakers'>Speakers</TabsTrigger>
+                                <TabsTrigger value='timetable'>Agenda</TabsTrigger>
+                            </TabsList>
+                            <TabsContent value='speakers'>
+                                <SpeakersTable speakers={speakers} onUpdate={update} onSave={save} onLoadPhoto={loadPhoto} onRefresh={load} />
+                            </TabsContent>
+                            <TabsContent value='timetable'>
+                                <TimetableTable
+                                    data={timetable}
+                                    speakers={speakers.map((speaker) => ({ name: speaker.speakerName, status: speaker.status }))}
+                                    onUpdate={updateItem} onUpdateStages={updateStages} onRefresh={load} />
+                            </TabsContent>
+                        </Tabs>
+                    )}
                 </div>
 
                 {error && (

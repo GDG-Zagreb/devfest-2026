@@ -1,21 +1,22 @@
 import { unstable_cache } from 'next/cache';
 
 import speakersData from '@/json/speakers.json';
-import { getDb, isFirestoreConfigured } from '@/lib/firebase-admin';
+import { getDb, isFirestoreConfigured, seedFallbackAllowed } from '@/lib/firebase-admin';
 import type { SpeakerEntry } from '@/components/speakers/speaker-tile';
 import { MAX_FEATURED } from '@/lib/speaker-constants';
 
 /**
  * Current-edition speaker data and visibility.
  *
- * `getSpeakerRecords()` is the single place that loads speaker records: the Firestore `speakers`
- * collection when credentials are configured, otherwise (or when Firestore fails) the JSON snapshot in
- * json/speakers.json. Everything public (pages, Sessions API) must go through `isLive()` so the embargo
+ * `getSpeakerRecords()` is the single place that loads speaker records. Firestore (the `speakers`
+ * collection) is the source of truth; json/speakers.json is seed data only and is read at runtime just on a
+ * developer machine without credentials (see `seedFallbackAllowed`). When Firestore is configured but fails,
+ * nobody is shown. Everything public (pages, Sessions API) must go through `isLive()` so the embargo
  * rules live here and nowhere else.
  *
  * Firestore reads are cached (tag `SPEAKERS_CACHE_TAG`, 1 h TTL) because the free Spark plan allows
  * 50K reads/day. Whatever changes Firestore data must call `revalidateTag(SPEAKERS_CACHE_TAG)`.
- * While Firestore is the source, edits to json/speakers.json do not show up (it is only the fallback).
+ * Edits to json/speakers.json never show up once Firestore is configured; change speakers in /admin.
  *
  * Visibility:
  *  - `isPublishable` is the manual switch. `false` hides the speaker always (embargo / kill switch).
@@ -124,22 +125,26 @@ const loadSpeakersFromFirestore = unstable_cache(
 
 /** All speaker records, including embargoed ones. Never expose these directly. */
 export async function getSpeakerRecords(): Promise<SpeakerRecord[]> {
-    if (!isFirestoreConfigured()) return speakerSnapshot;
+    if (!isFirestoreConfigured()) {
+        if (seedFallbackAllowed()) return speakerSeed;
+        console.error('Firestore is not configured (set FIREBASE_SERVICE_ACCOUNT); showing no speakers.');
+        return [];
+    }
 
     try {
         return await loadSpeakersFromFirestore();
     } catch (error) {
-        // Outage, quota exhausted, bad credentials: keep the site up with the last committed lineup.
-        console.error('Firestore speakers read failed, using json/speakers.json fallback:', error);
-        return speakerSnapshot;
+        // Outage, quota exhausted, bad credentials: fail closed. An old snapshot could reveal an unpublished speaker.
+        console.error('Firestore speakers read failed; showing no speakers:', error);
+        return [];
     }
 }
 
-/** The JSON snapshot, for build-time validation in lib/sessions.ts. */
-export const speakerSnapshot = speakersData.speakers as SpeakerRecord[];
+/** The seed file (not live data): local development without credentials, and build-time validation in lib/sessions.ts. */
+export const speakerSeed = speakersData.speakers as SpeakerRecord[];
 
 // Only the fields the UI needs, so schedule/embargo metadata never reaches the client bundle.
-function toEntry(speaker: SpeakerRecord): SpeakerEntry {
+export function toEntry(speaker: SpeakerRecord): SpeakerEntry {
     return {
         type: speaker.type,
         speakerName: speaker.speakerName,

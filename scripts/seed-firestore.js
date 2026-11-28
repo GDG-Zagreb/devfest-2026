@@ -1,5 +1,6 @@
 /**
- * One-off: copy a JSON snapshot into its Firestore collection.
+ * One-off: copy the seed JSON into its Firestore collection. Firestore is the source of truth afterwards;
+ * the JSON is not read by the live site.
  *
  *   node --env-file=.env.local scripts/seed-firestore.js                          # speakers, create missing docs only
  *   node --env-file=.env.local scripts/seed-firestore.js --collection=timetable   # json/timetable.json -> `timetable`

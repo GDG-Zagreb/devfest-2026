@@ -1,19 +1,24 @@
+'use client';
+
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+
+import { accents, SpeakerDetails } from '@/components/speakers/speaker-tile';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import type { PublicTimetableItem, Track } from '@/lib/timetable';
+import type { StageNames } from '@/lib/timetable-constants';
 import { cn } from '@/lib/utils';
 import { formatZagrebClock } from '@/lib/zagreb-time';
 
 /**
- * The conference timetable. Server component, no client JS.
+ * The conference agenda (grid of sessions). A client component only for the details modal: an item that links
+ * to a live speaker opens their photo, bio and talk description.
  * Desktop: a CSS grid with one column per track and rows between every start/end time, so items that run
  * longer than one slot simply span rows. Mobile: a plain chronological list with a track label.
  * Expects items from getPublicTimetable(), which already applied the embargo rules.
  */
 
-const COLUMNS: { track: Exclude<Track, 'all'>; label: string }[] = [
-    { track: 'talks', label: 'Talks' },
-    { track: 'workshops', label: 'Workshops' },
-    { track: 'builders', label: 'Builders / Vibers / Talkers' },
-];
+const TRACKS: Exclude<Track, 'all'>[] = ['talks', 'workshops', 'builders'];
 
 // Static class names so Tailwind can see them at build time.
 const TRACK_STYLE: Record<Exclude<Track, 'all'>, { card: string; pill: string; header: string }> = {
@@ -34,13 +39,57 @@ const TRACK_STYLE: Record<Exclude<Track, 'all'>, { card: string; pill: string; h
     },
 };
 
-const trackLabel = (track: Track) => COLUMNS.find((column) => column.track === track)?.label;
-
 function cardClass(item: PublicTimetableItem) {
     if (item.tba) return 'border-dashed border-border bg-muted/30 text-muted-foreground';
     if (item.kind === 'break') return 'border-transparent bg-muted/60 text-muted-foreground';
     if (item.track === 'all' || item.kind === 'general') return 'border-border bg-background';
     return TRACK_STYLE[item.track].card;
+}
+
+// One accent per column, matching the card colors.
+const ACCENT_INDEX: Record<Track, number> = { talks: 0, workshops: 1, builders: 2, all: 3 };
+
+/** A card. Items with a speaker profile are buttons that open the modal; the rest are plain boxes. */
+function ItemCard({
+    item,
+    className,
+    style,
+    onOpen,
+    children,
+}: {
+    item: PublicTimetableItem;
+    className: string;
+    style?: CSSProperties;
+    onOpen: (item: PublicTimetableItem) => void;
+    children: ReactNode;
+}) {
+    if (!item.speaker) {
+        return (
+            <div className={className} style={style}>
+                {children}
+            </div>
+        );
+    }
+
+    return (
+        <button
+            type='button'
+            onClick={() => onOpen(item)}
+            aria-label={`${item.title}, ${item.presenter?.name ?? 'speaker'}: show details`}
+            className={cn(
+                className,
+                // pr-8 keeps the text clear of the arrow in the corner.
+                'group relative pr-8 text-left transition-colors hover:border-foreground/30 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+            )}
+            style={style}
+        >
+            {children}
+            <ArrowUpRight
+                className='absolute right-2 top-2 h-3.5 w-3.5 text-muted-foreground/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5'
+                aria-hidden
+            />
+        </button>
+    );
 }
 
 function ItemBody({ item }: { item: PublicTimetableItem }) {
@@ -60,7 +109,9 @@ function ItemBody({ item }: { item: PublicTimetableItem }) {
     );
 }
 
-export function Timetable({ items }: { items: PublicTimetableItem[] }) {
+export function Timetable({ items, stageNames }: { items: PublicTimetableItem[]; stageNames: StageNames }) {
+    const [selected, setSelected] = useState<PublicTimetableItem | null>(null);
+
     if (items.length === 0) {
         return <p className='text-center text-muted-foreground'>The timetable will be published soon.</p>;
     }
@@ -83,13 +134,13 @@ export function Timetable({ items }: { items: PublicTimetableItem[] }) {
                 }}
             >
                 <div aria-hidden />
-                {COLUMNS.map((column, index) => (
+                {TRACKS.map((track, index) => (
                     <div
-                        key={column.track}
-                        className={cn('px-1 pb-2 text-xs font-bold uppercase tracking-widest', TRACK_STYLE[column.track].header)}
+                        key={track}
+                        className={cn('px-1 pb-2 text-center text-xs font-bold uppercase tracking-widest', TRACK_STYLE[track].header)}
                         style={{ gridColumn: index + 2, gridRow: 1 }}
                     >
-                        {column.label}
+                        {stageNames[track]}
                     </div>
                 ))}
 
@@ -104,10 +155,12 @@ export function Timetable({ items }: { items: PublicTimetableItem[] }) {
                 ))}
 
                 {items.map((item) => {
-                    const column = COLUMNS.findIndex((candidate) => candidate.track === item.track);
+                    const column = TRACKS.indexOf(item.track as Exclude<Track, 'all'>);
                     return (
-                        <div
+                        <ItemCard
                             key={item.id}
+                            item={item}
+                            onOpen={setSelected}
                             className={cn('rounded-xl border px-3 py-2.5', cardClass(item))}
                             style={{
                                 gridColumn: item.track === 'all' ? '2 / 5' : column + 2,
@@ -115,7 +168,7 @@ export function Timetable({ items }: { items: PublicTimetableItem[] }) {
                             }}
                         >
                             <ItemBody item={item} />
-                        </div>
+                        </ItemCard>
                     );
                 })}
             </div>
@@ -123,21 +176,35 @@ export function Timetable({ items }: { items: PublicTimetableItem[] }) {
             {/* Mobile list */}
             <ol className='space-y-3 md:hidden'>
                 {items.map((item) => (
-                    <li key={item.id} className={cn('rounded-xl border px-4 py-3', cardClass(item))}>
-                        <div className='mb-1.5 flex flex-wrap items-center gap-2 text-xs'>
-                            <span className='font-semibold tabular-nums text-muted-foreground'>
-                                {formatZagrebClock(item.startTime)}–{formatZagrebClock(item.endTime)}
-                            </span>
-                            {item.track !== 'all' && (
-                                <span className={cn('rounded-full border px-2 py-0.5 font-semibold', TRACK_STYLE[item.track].pill)}>
-                                    {trackLabel(item.track)}
+                    <li key={item.id}>
+                        <ItemCard
+                            item={item}
+                            onOpen={setSelected}
+                            className={cn('block w-full rounded-xl border px-4 py-3', cardClass(item))}
+                        >
+                            <div className='mb-1.5 flex flex-wrap items-center gap-2 text-xs'>
+                                <span className='font-semibold tabular-nums text-muted-foreground'>
+                                    {formatZagrebClock(item.startTime)}–{formatZagrebClock(item.endTime)}
                                 </span>
-                            )}
-                        </div>
-                        <ItemBody item={item} />
+                                {item.track !== 'all' && (
+                                    <span className={cn('rounded-full border px-2 py-0.5 font-semibold', TRACK_STYLE[item.track].pill)}>
+                                        {stageNames[item.track]}
+                                    </span>
+                                )}
+                            </div>
+                            <ItemBody item={item} />
+                        </ItemCard>
                     </li>
                 ))}
             </ol>
+
+            <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
+                <DialogContent>
+                    {selected?.speaker && (
+                        <SpeakerDetails speaker={selected.speaker} accent={accents[ACCENT_INDEX[selected.track]]} />
+                    )}
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

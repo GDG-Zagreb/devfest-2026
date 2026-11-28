@@ -32,7 +32,7 @@
       "track": "workshops",
       "kind": "session",
       "startTime": "2026-12-05T10:15:00+01:00",
-      "endTime": "2026-12-05T10:45:00+01:00",
+      "endTime": "2026-12-05T11:15:00+01:00",
       "speakerName": "Vasudev Maduri",
       "isPublishable": true
     },
@@ -41,7 +41,7 @@
       "track": "builders",
       "kind": "general",
       "startTime": "2026-12-05T10:15:00+01:00",
-      "endTime": "2026-12-05T10:45:00+01:00",
+      "endTime": "2026-12-05T11:15:00+01:00",
       "title": "Intro to assignments, tasks and cloud credits",
       "isPublishable": true
     },
@@ -55,8 +55,8 @@
       "isPublishable": true
     },
     {
-      "id": "1115-all",
-      "track": "all",
+      "id": "1115-talks",
+      "track": "talks",
       "kind": "break",
       "startTime": "2026-12-05T11:15:00+01:00",
       "endTime": "2026-12-05T11:30:00+01:00",
@@ -77,7 +77,7 @@
       "track": "workshops",
       "kind": "session",
       "startTime": "2026-12-05T11:30:00+01:00",
-      "endTime": "2026-12-05T12:00:00+01:00",
+      "endTime": "2026-12-05T13:00:00+01:00",
       "title": "City Rush: Deploy a Cloud Run Taxi and Race the Room",
       "speakerName": "Jasper",
       "isPublishable": false
@@ -87,7 +87,7 @@
       "track": "builders",
       "kind": "general",
       "startTime": "2026-12-05T11:30:00+01:00",
-      "endTime": "2026-12-05T12:00:00+01:00",
+      "endTime": "2026-12-05T13:00:00+01:00",
       "title": "Task: DevFest API projects",
       "description": "For example rating talks or giving feedback.",
       "isPublishable": true
@@ -111,8 +111,8 @@
       "isPublishable": true
     },
     {
-      "id": "1300-all",
-      "track": "all",
+      "id": "1300-talks",
+      "track": "talks",
       "kind": "break",
       "startTime": "2026-12-05T13:00:00+01:00",
       "endTime": "2026-12-05T14:00:00+01:00",
@@ -134,7 +134,7 @@
       "track": "workshops",
       "kind": "session",
       "startTime": "2026-12-05T14:00:00+01:00",
-      "endTime": "2026-12-05T14:30:00+01:00",
+      "endTime": "2026-12-05T15:00:00+01:00",
       "title": "On-device LLMs in your Flutter app",
       "speakerName": "Sandro Lovnički",
       "isPublishable": false
@@ -144,7 +144,7 @@
       "track": "builders",
       "kind": "general",
       "startTime": "2026-12-05T14:00:00+01:00",
-      "endTime": "2026-12-05T14:30:00+01:00",
+      "endTime": "2026-12-05T15:00:00+01:00",
       "title": "Task: Project submission, leaderboards and scoring",
       "isPublishable": true
     },
@@ -159,8 +159,17 @@
       "isPublishable": false
     },
     {
-      "id": "1500-all",
-      "track": "all",
+      "id": "1500-talks",
+      "track": "talks",
+      "kind": "break",
+      "startTime": "2026-12-05T15:00:00+01:00",
+      "endTime": "2026-12-05T15:15:00+01:00",
+      "title": "Break",
+      "isPublishable": true
+    },
+    {
+      "id": "1500-builders",
+      "track": "builders",
       "kind": "break",
       "startTime": "2026-12-05T15:00:00+01:00",
       "endTime": "2026-12-05T15:15:00+01:00",
@@ -207,8 +216,8 @@
       "isPublishable": false
     },
     {
-      "id": "1615-all",
-      "track": "all",
+      "id": "1615-talks",
+      "track": "talks",
       "kind": "break",
       "startTime": "2026-12-05T16:15:00+01:00",
       "endTime": "2026-12-05T16:30:00+01:00",
@@ -223,6 +232,15 @@
       "endTime": "2026-12-05T17:30:00+01:00",
       "title": "Pitch Your Project",
       "description": "With Boris Debić",
+      "isPublishable": true
+    },
+    {
+      "id": "1730-all",
+      "track": "all",
+      "kind": "general",
+      "startTime": "2026-12-05T17:30:00+01:00",
+      "endTime": "2026-12-05T18:00:00+01:00",
+      "title": "Closing ceremony",
       "isPublishable": true
     }
   ]

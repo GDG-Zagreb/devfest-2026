@@ -3,15 +3,12 @@
 import { revalidatePath, updateTag } from 'next/cache';
 import { FieldValue } from 'firebase-admin/firestore';
 
-import { getAdminAuth, getDb, isFirestoreConfigured } from '@/lib/firebase-admin';
+import { AdminError, guard, type ActionResult } from '@/lib/admin-auth';
+import { getDb } from '@/lib/firebase-admin';
 import { MAX_FEATURED, UPLOADED_PHOTO_PREFIX } from '@/lib/speaker-constants';
 import { isLive, SPEAKERS_CACHE_TAG, validateSchedule, type SpeakerRecord } from '@/lib/speakers';
 
-/**
- * Organizer actions. Every action takes the caller's Firebase ID token, verifies it with the Admin SDK
- * and checks the verified Google email against ADMIN_EMAILS (comma separated). Nothing is trusted
- * from the browser except the token itself. With ADMIN_EMAILS unset nobody is allowed.
- */
+/** Speaker actions. Auth (ID token + ADMIN_EMAILS allowlist) lives in lib/admin-auth.ts and runs in every action. */
 
 export type SpeakerStatus = 'live' | 'scheduled' | 'expired' | 'hidden' | 'invalid';
 
@@ -55,47 +52,7 @@ export type SpeakerInput = {
     photo?: string;
 };
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
-
-class AdminError extends Error {}
-
-function allowedEmails(): Set<string> {
-    return new Set(
-        (process.env.ADMIN_EMAILS ?? '')
-            .split(',')
-            .map((email) => email.trim().toLowerCase())
-            .filter(Boolean)
-    );
-}
-
-async function requireAdmin(idToken: unknown): Promise<string> {
-    if (!isFirestoreConfigured()) throw new AdminError('Firebase is not configured on the server.');
-    if (typeof idToken !== 'string' || idToken.length === 0) throw new AdminError('Not signed in.');
-
-    let decoded;
-    try {
-        decoded = await getAdminAuth().verifyIdToken(idToken);
-    } catch {
-        throw new AdminError('Your session expired. Sign in again.');
-    }
-
-    const email = decoded.email?.toLowerCase();
-    if (!email || decoded.email_verified !== true || !allowedEmails().has(email)) {
-        throw new AdminError('This Google account is not allowed to manage speakers.');
-    }
-    return email;
-}
-
-async function guard<T>(idToken: unknown, run: () => Promise<T>): Promise<ActionResult<T>> {
-    try {
-        await requireAdmin(idToken);
-        return { ok: true, data: await run() };
-    } catch (error) {
-        if (error instanceof AdminError) return { ok: false, error: error.message };
-        console.error('Admin action failed:', error);
-        return { ok: false, error: 'Something went wrong. Try again.' };
-    }
-}
+export type { ActionResult };
 
 const str = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
@@ -213,6 +170,7 @@ export async function updateSpeaker(
         updateTag(SPEAKERS_CACHE_TAG);
         revalidatePath('/');
         revalidatePath('/speakers');
+        revalidatePath('/agenda'); // the timetable shows speakers, so it must follow embargo changes
 
         return toAdminSpeaker(id, merged, new Date());
     });
@@ -360,6 +318,7 @@ export async function saveSpeaker(
         updateTag(SPEAKERS_CACHE_TAG);
         revalidatePath('/');
         revalidatePath('/speakers');
+        revalidatePath('/agenda'); // the timetable shows speakers, so it must follow embargo changes
 
         return toAdminSpeaker(id, saved, new Date());
     });
