@@ -39,7 +39,7 @@ export type SpeakerRecord = {
     unpublishAt?: string;
 };
 
-const OFFSET_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
+export const OFFSET_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
 
 /** Returns a list of problems with the optional schedule fields of one speaker (empty when fine). */
 export function validateSchedule(speaker: SpeakerRecord): string[] {

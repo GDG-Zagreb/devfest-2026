@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 
-import { listSpeakers, updateSpeaker, type AdminSpeaker, type SpeakerPatch } from '@/app/admin/actions';
+import {
+    getSpeakerPhoto,
+    listSpeakers,
+    saveSpeaker,
+    updateSpeaker,
+    type AdminSpeaker,
+    type SpeakerInput,
+    type SpeakerPatch,
+} from '@/app/admin/actions';
 import { SpeakersTable } from '@/components/admin/speakers-table';
 import { Button } from '@/components/ui/button';
 import { getFirebaseAuth } from '@/lib/firebase-client';
@@ -69,6 +77,30 @@ export function AdminApp() {
         return null;
     };
 
+    // Creates (id null) or edits a speaker's text fields. Returns an error message, or null on success.
+    const save = async (id: string | null, input: SpeakerInput): Promise<string | null> => {
+        if (!user) return 'Not signed in.';
+        const result = await saveSpeaker(await user.getIdToken(), id, input);
+        if (!result.ok) return result.error;
+        setSpeakers((current) => {
+            if (!current) return current;
+            return id === null
+                ? [...current, result.data]
+                : current.map((speaker) => (speaker.id === id ? result.data : speaker));
+        });
+        return null;
+    };
+
+    // The stored photo of a speaker as a data URL, for the edit form preview. Null when there is none.
+    const loadPhoto = useCallback(
+        async (id: string): Promise<string | null> => {
+            if (!user) return null;
+            const result = await getSpeakerPhoto(await user.getIdToken(), id);
+            return result.ok && result.data ? `data:${result.data.contentType};base64,${result.data.base64}` : null;
+        },
+        [user]
+    );
+
     return (
         <section className='container mx-auto px-4 py-16'>
             <div className='mx-auto max-w-5xl'>
@@ -110,7 +142,7 @@ export function AdminApp() {
                         <p className='text-muted-foreground'>Loading speakers…</p>
                     )}
 
-                    {speakers && !denied && <SpeakersTable speakers={speakers} onUpdate={update} onRefresh={load} />}
+                    {speakers && !denied && <SpeakersTable speakers={speakers} onUpdate={update} onSave={save} onLoadPhoto={loadPhoto} onRefresh={load} />}
                 </div>
 
                 {error && (

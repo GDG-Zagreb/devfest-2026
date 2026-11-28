@@ -1,0 +1,229 @@
+{
+  "items": [
+    {
+      "id": "0900-all",
+      "track": "all",
+      "kind": "general",
+      "startTime": "2026-12-05T09:00:00+01:00",
+      "endTime": "2026-12-05T10:00:00+01:00",
+      "title": "Setup",
+      "isPublishable": false
+    },
+    {
+      "id": "1000-all",
+      "track": "all",
+      "kind": "general",
+      "startTime": "2026-12-05T10:00:00+01:00",
+      "endTime": "2026-12-05T10:15:00+01:00",
+      "title": "Opening",
+      "isPublishable": true
+    },
+    {
+      "id": "1015-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T10:15:00+01:00",
+      "endTime": "2026-12-05T10:45:00+01:00",
+      "speakerName": "Danny Preussler",
+      "isPublishable": true
+    },
+    {
+      "id": "1015-workshops",
+      "track": "workshops",
+      "kind": "session",
+      "startTime": "2026-12-05T10:15:00+01:00",
+      "endTime": "2026-12-05T10:45:00+01:00",
+      "speakerName": "Vasudev Maduri",
+      "isPublishable": true
+    },
+    {
+      "id": "1015-builders",
+      "track": "builders",
+      "kind": "general",
+      "startTime": "2026-12-05T10:15:00+01:00",
+      "endTime": "2026-12-05T10:45:00+01:00",
+      "title": "Intro to assignments, tasks and cloud credits",
+      "isPublishable": true
+    },
+    {
+      "id": "1045-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T10:45:00+01:00",
+      "endTime": "2026-12-05T11:15:00+01:00",
+      "speakerName": "Ian Rumac",
+      "isPublishable": true
+    },
+    {
+      "id": "1115-all",
+      "track": "all",
+      "kind": "break",
+      "startTime": "2026-12-05T11:15:00+01:00",
+      "endTime": "2026-12-05T11:30:00+01:00",
+      "title": "Break",
+      "isPublishable": true
+    },
+    {
+      "id": "1130-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T11:30:00+01:00",
+      "endTime": "2026-12-05T12:00:00+01:00",
+      "speakerName": "Josip Krnjić",
+      "isPublishable": true
+    },
+    {
+      "id": "1130-workshops",
+      "track": "workshops",
+      "kind": "session",
+      "startTime": "2026-12-05T11:30:00+01:00",
+      "endTime": "2026-12-05T12:00:00+01:00",
+      "title": "City Rush: Deploy a Cloud Run Taxi and Race the Room",
+      "speakerName": "Jasper",
+      "isPublishable": false
+    },
+    {
+      "id": "1130-builders",
+      "track": "builders",
+      "kind": "general",
+      "startTime": "2026-12-05T11:30:00+01:00",
+      "endTime": "2026-12-05T12:00:00+01:00",
+      "title": "Task: DevFest API projects",
+      "description": "For example rating talks or giving feedback.",
+      "isPublishable": true
+    },
+    {
+      "id": "1200-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T12:00:00+01:00",
+      "endTime": "2026-12-05T12:30:00+01:00",
+      "speakerName": "Senko Rašić",
+      "isPublishable": true
+    },
+    {
+      "id": "1230-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T12:30:00+01:00",
+      "endTime": "2026-12-05T13:00:00+01:00",
+      "speakerName": "Oleg Pustovit",
+      "isPublishable": true
+    },
+    {
+      "id": "1300-all",
+      "track": "all",
+      "kind": "break",
+      "startTime": "2026-12-05T13:00:00+01:00",
+      "endTime": "2026-12-05T14:00:00+01:00",
+      "title": "Lunch",
+      "isPublishable": true
+    },
+    {
+      "id": "1400-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T14:00:00+01:00",
+      "endTime": "2026-12-05T14:30:00+01:00",
+      "title": "Exploring Modern RAG Architectures",
+      "speakerName": "Marko Lohert",
+      "isPublishable": false
+    },
+    {
+      "id": "1400-workshops",
+      "track": "workshops",
+      "kind": "session",
+      "startTime": "2026-12-05T14:00:00+01:00",
+      "endTime": "2026-12-05T14:30:00+01:00",
+      "title": "On-device LLMs in your Flutter app",
+      "speakerName": "Sandro Lovnički",
+      "isPublishable": false
+    },
+    {
+      "id": "1400-builders",
+      "track": "builders",
+      "kind": "general",
+      "startTime": "2026-12-05T14:00:00+01:00",
+      "endTime": "2026-12-05T14:30:00+01:00",
+      "title": "Task: Project submission, leaderboards and scoring",
+      "isPublishable": true
+    },
+    {
+      "id": "1430-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T14:30:00+01:00",
+      "endTime": "2026-12-05T15:00:00+01:00",
+      "title": "Building a Data Platform for 1M+ Connected Appliances on Google Cloud",
+      "speakerName": "Bernard Bačani",
+      "isPublishable": false
+    },
+    {
+      "id": "1500-all",
+      "track": "all",
+      "kind": "break",
+      "startTime": "2026-12-05T15:00:00+01:00",
+      "endTime": "2026-12-05T15:15:00+01:00",
+      "title": "Break",
+      "isPublishable": true
+    },
+    {
+      "id": "1515-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T15:15:00+01:00",
+      "endTime": "2026-12-05T15:45:00+01:00",
+      "title": "Your MCP Server Is a UI",
+      "speakerName": "Randy Gupta",
+      "isPublishable": false
+    },
+    {
+      "id": "1515-builders",
+      "track": "builders",
+      "kind": "session",
+      "startTime": "2026-12-05T15:15:00+01:00",
+      "endTime": "2026-12-05T15:45:00+01:00",
+      "speakerName": "Robert Szocs",
+      "isPublishable": true
+    },
+    {
+      "id": "1545-talks",
+      "track": "talks",
+      "kind": "session",
+      "startTime": "2026-12-05T15:45:00+01:00",
+      "endTime": "2026-12-05T16:15:00+01:00",
+      "title": "AI driven Community",
+      "speakerName": "Tarik",
+      "isPublishable": false
+    },
+    {
+      "id": "1545-builders",
+      "track": "builders",
+      "kind": "session",
+      "startTime": "2026-12-05T15:45:00+01:00",
+      "endTime": "2026-12-05T16:15:00+01:00",
+      "title": "Bridging the Gap Between Customers and Developers Through AI-Powered Customer Support",
+      "speakerName": "Patrik Pralas",
+      "isPublishable": false
+    },
+    {
+      "id": "1615-all",
+      "track": "all",
+      "kind": "break",
+      "startTime": "2026-12-05T16:15:00+01:00",
+      "endTime": "2026-12-05T16:30:00+01:00",
+      "title": "Break",
+      "isPublishable": true
+    },
+    {
+      "id": "1630-all",
+      "track": "all",
+      "kind": "general",
+      "startTime": "2026-12-05T16:30:00+01:00",
+      "endTime": "2026-12-05T17:30:00+01:00",
+      "title": "Pitch Your Project",
+      "description": "With Boris Debić",
+      "isPublishable": true
+    }
+  ]
+}

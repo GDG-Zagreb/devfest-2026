@@ -16,7 +16,7 @@ import {
     SpeakerDetails,
     type SpeakerEntry,
 } from '@/components/speakers/speaker-tile';
-import { MAX_FEATURED } from '@/lib/speaker-constants';
+import { isUploadedPhoto, MAX_FEATURED } from '@/lib/speaker-constants';
 import { cn } from '@/lib/utils';
 
 type FeaturedSpeakersProps = {
@@ -76,6 +76,7 @@ export default function FeaturedSpeakers({ speakers: featuredSpeakers }: Feature
                                         <div className='relative aspect-4/5 w-full overflow-hidden bg-muted'>
                                             <Image
                                                 src={speaker.imgSrc}
+                                                unoptimized={isUploadedPhoto(speaker.imgSrc)}
                                                 alt={speaker.speakerName}
                                                 fill
                                                 sizes='(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw'

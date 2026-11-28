@@ -10,6 +10,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { isUploadedPhoto } from '@/lib/speaker-constants';
 import { cn } from '@/lib/utils';
 
 export type SpeakerEntry = {
@@ -73,6 +74,7 @@ export function SpeakerTile({ speaker, index, priority }: SpeakerTileProps) {
                     <div className='relative aspect-square w-full overflow-hidden bg-muted'>
                         <Image
                             src={speaker.imgSrc}
+                            unoptimized={isUploadedPhoto(speaker.imgSrc)}
                             alt={speaker.speakerName}
                             fill
                             sizes='(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw'
@@ -123,6 +125,7 @@ export function SpeakerDetails({
                 <div className='relative aspect-square w-40 shrink-0 self-center overflow-hidden rounded-xl bg-muted sm:self-start'>
                     <Image
                         src={speaker.imgSrc}
+                        unoptimized={isUploadedPhoto(speaker.imgSrc)}
                         alt={speaker.speakerName}
                         fill
                         sizes='160px'

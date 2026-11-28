@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 
-import type { AdminSpeaker, SpeakerPatch, SpeakerStatus } from '@/app/admin/actions';
+import type { AdminSpeaker, SpeakerInput, SpeakerPatch, SpeakerStatus } from '@/app/admin/actions';
 import { ScheduleDialog } from '@/components/admin/schedule-dialog';
+import { SpeakerFormDialog, type SpeakerFormTarget } from '@/components/admin/speaker-form-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -35,13 +36,18 @@ type Props = {
     speakers: AdminSpeaker[];
     /** Resolves to an error message, or null when the change was saved. */
     onUpdate: (id: string, patch: SpeakerPatch) => Promise<string | null>;
+    /** Create (id null) or edit a speaker's text fields. Resolves to an error message, or null when saved. */
+    onSave: (id: string | null, input: SpeakerInput) => Promise<string | null>;
+    /** Loads a speaker's stored photo as a data URL for the edit form. */
+    onLoadPhoto: (id: string) => Promise<string | null>;
     onRefresh: () => Promise<void>;
 };
 
-export function SpeakersTable({ speakers, onUpdate, onRefresh }: Props) {
+export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefresh }: Props) {
     const [busyId, setBusyId] = useState<string | null>(null);
     const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
     const [scheduling, setScheduling] = useState<AdminSpeaker | null>(null);
+    const [editing, setEditing] = useState<SpeakerFormTarget | null>(null);
 
     const featuredCount = speakers.filter((speaker) => speaker.isFeatured).length;
 
@@ -61,9 +67,14 @@ export function SpeakersTable({ speakers, onUpdate, onRefresh }: Props) {
                     {speakers.length} speakers, {featuredCount} of {MAX_FEATURED} featured. Changes show on the site
                     straight away; the public API can lag up to a minute.
                 </p>
-                <Button variant='outline' size='sm' onClick={() => void onRefresh()}>
-                    Refresh
-                </Button>
+                <div className='flex gap-2'>
+                    <Button variant='outline' size='sm' onClick={() => void onRefresh()}>
+                        Refresh
+                    </Button>
+                    <Button size='sm' onClick={() => setEditing({ mode: 'create' })}>
+                        Add speaker
+                    </Button>
+                </div>
             </div>
 
             <div className='overflow-x-auto rounded-2xl border'>
@@ -86,6 +97,13 @@ export function SpeakersTable({ speakers, onUpdate, onRefresh }: Props) {
                                 <tr key={speaker.id} className='border-b last:border-0 align-top'>
                                     <td className='px-4 py-3'>
                                         <div className='font-semibold'>{speaker.speakerName}</div>
+                                        <button
+                                            type='button'
+                                            className='text-xs font-medium text-accent-blue underline-offset-2 hover:underline'
+                                            onClick={() => setEditing({ mode: 'edit', speaker })}
+                                        >
+                                            Edit details
+                                        </button>
                                         <div className='line-clamp-2 max-w-xs text-xs text-muted-foreground'>
                                             {speaker.type ? `${speaker.type}: ` : ''}
                                             {speaker.title}
@@ -130,6 +148,8 @@ export function SpeakersTable({ speakers, onUpdate, onRefresh }: Props) {
                     </tbody>
                 </table>
             </div>
+
+            <SpeakerFormDialog target={editing} onClose={() => setEditing(null)} onSave={onSave} onLoadPhoto={onLoadPhoto} />
 
             <ScheduleDialog
                 speaker={scheduling}
