@@ -1,13 +1,21 @@
+import { unstable_cache } from 'next/cache';
+
 import speakersData from '@/json/speakers.json';
+import { getDb, isFirestoreConfigured } from '@/lib/firebase-admin';
 import type { SpeakerEntry } from '@/components/speakers/speaker-tile';
 import { MAX_FEATURED } from '@/lib/speaker-constants';
 
 /**
  * Current-edition speaker data and visibility.
  *
- * `getSpeakerRecords()` is the single place that loads speaker records (today: json/speakers.json;
- * the planned Firestore source replaces its body). Everything public (pages, Sessions API) must go
- * through `isLive()` so the embargo rules live here and nowhere else.
+ * `getSpeakerRecords()` is the single place that loads speaker records: the Firestore `speakers`
+ * collection when credentials are configured, otherwise (or when Firestore fails) the JSON snapshot in
+ * json/speakers.json. Everything public (pages, Sessions API) must go through `isLive()` so the embargo
+ * rules live here and nowhere else.
+ *
+ * Firestore reads are cached (tag `SPEAKERS_CACHE_TAG`, 1 h TTL) because the free Spark plan allows
+ * 50K reads/day. Whatever changes Firestore data must call `revalidateTag(SPEAKERS_CACHE_TAG)`.
+ * While Firestore is the source, edits to json/speakers.json do not show up (it is only the fallback).
  *
  * Visibility:
  *  - `isPublishable` is the manual switch. `false` hides the speaker always (embargo / kill switch).
@@ -70,9 +78,58 @@ export function isLive(speaker: SpeakerRecord, now: Date = new Date()): boolean 
     return true;
 }
 
+export const SPEAKERS_CACHE_TAG = 'speakers';
+const CACHE_SECONDS = 60 * 60;
+
+const REQUIRED_STRINGS = ['type', 'speakerName', 'speakerInfo', 'name', 'info', 'imgSrc'] as const;
+const OPTIONAL_STRINGS = ['company', 'bio', 'publishAt', 'unpublishAt'] as const;
+
+/** Turns a Firestore document into a SpeakerRecord, or returns null (and logs) when it is malformed. */
+function parseSpeakerDoc(id: string, data: Record<string, unknown>): SpeakerRecord | null {
+    const problems: string[] = [];
+    for (const key of REQUIRED_STRINGS) {
+        if (typeof data[key] !== 'string' || !(data[key] as string).trim()) problems.push(`${key} must be a non-empty string`);
+    }
+    for (const key of OPTIONAL_STRINGS) {
+        if (data[key] !== undefined && typeof data[key] !== 'string') problems.push(`${key} must be a string`);
+    }
+    for (const key of ['isFeatured', 'isPublishable'] as const) {
+        if (typeof data[key] !== 'boolean') problems.push(`${key} must be a boolean`);
+    }
+
+    if (problems.length === 0) {
+        problems.push(...validateSchedule(data as unknown as SpeakerRecord));
+    }
+    if (problems.length > 0) {
+        // Dropped = hidden, so a broken document fails closed instead of leaking or crashing the page.
+        console.error(`Firestore speakers/${id} ignored: ${problems.join('; ')}`);
+        return null;
+    }
+    return data as unknown as SpeakerRecord;
+}
+
+const loadSpeakersFromFirestore = unstable_cache(
+    async (): Promise<SpeakerRecord[]> => {
+        const snapshot = await getDb().collection('speakers').orderBy('order').get();
+        return snapshot.docs
+            .map((doc) => parseSpeakerDoc(doc.id, doc.data()))
+            .filter((speaker): speaker is SpeakerRecord => speaker !== null);
+    },
+    ['speakers-from-firestore'],
+    { tags: [SPEAKERS_CACHE_TAG], revalidate: CACHE_SECONDS }
+);
+
 /** All speaker records, including embargoed ones. Never expose these directly. */
 export async function getSpeakerRecords(): Promise<SpeakerRecord[]> {
-    return speakersData.speakers as SpeakerRecord[];
+    if (!isFirestoreConfigured()) return speakerSnapshot;
+
+    try {
+        return await loadSpeakersFromFirestore();
+    } catch (error) {
+        // Outage, quota exhausted, bad credentials: keep the site up with the last committed lineup.
+        console.error('Firestore speakers read failed, using json/speakers.json fallback:', error);
+        return speakerSnapshot;
+    }
 }
 
 /** The JSON snapshot, for build-time validation in lib/sessions.ts. */
