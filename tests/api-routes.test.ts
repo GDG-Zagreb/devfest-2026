@@ -34,7 +34,7 @@ describe('GET /api/sessions', () => {
         const body = await response.json();
 
         expect(response.status).toBe(200);
-        expect(body.event).toEqual({ name: 'GDG DevFest Zagreb 2026', date: '2026-12-05', timezone: 'Europe/Zagreb' });
+        expect(body.event).toEqual({ name: 'GDG DevFest Croatia 2026', date: '2026-12-05', timezone: 'Europe/Zagreb' });
         // Grace is embargoed, so her workshop is not in the list.
         expect(body.sessions.map((s: { id: string }) => s.id)).toEqual(['1015-talks']);
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
@@ -105,6 +105,7 @@ describe('GET /api/speaker-photos/{id}', () => {
         expect(response.status).toBe(200);
         expect(response.headers.get('Content-Type')).toBe('image/jpeg');
         expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
     });
 
     it('answers the same 404 for an embargoed speaker, an unknown id and an unsafe id', async () => {
@@ -112,5 +113,15 @@ describe('GET /api/speaker-photos/{id}', () => {
             ['grace', 'nobody', '..%2Fsecret', 'A_B'].map(async (id) => (await getPhoto(request(`/api/speaker-photos/${id}`), context(id))).status)
         );
         expect(statuses).toEqual([404, 404, 404, 404]);
+    });
+
+    it('404s are JSON like every other API error, uncached, and identical for embargoed and unknown', async () => {
+        const hidden = await getPhoto(request('/api/speaker-photos/grace'), context('grace'));
+        const unknown = await getPhoto(request('/api/speaker-photos/nobody'), context('nobody'));
+        expect(hidden.headers.get('Content-Type')).toMatch(/application\/json/);
+        expect(hidden.headers.get('Cache-Control')).toBe('no-store');
+        expect(hidden.headers.get('Access-Control-Allow-Origin')).toBe('*');
+        expect(await hidden.json()).toEqual({ error: 'Photo not found' });
+        expect(await unknown.json()).toEqual({ error: 'Photo not found' });
     });
 });

@@ -1,0 +1,709 @@
+{
+  "info": {
+    "name": "DevFest Croatia 2026 API",
+    "description": "Public, read-only, unauthenticated API of the DevFest Croatia 2026 site (GDG Zagreb), for the builder track.\n\n| Method | Path | Returns |\n| --- | --- | --- |\n| GET | /api/sessions | all published sessions (optional `type`) |\n| GET | /api/sessions/{id} | one session |\n| GET | /api/speaker-photos/{id} | a presenter photo (use the `photoUrl` of a presenter) |\n| OPTIONS | all of the above | CORS preflight |\n\nSessions are the published `session` items of the agenda organizers edit in /admin, joined with the speakers. Hidden or not yet revealed speakers and unpublished items never appear, so an empty list early on is normal. Ids are opaque (`ses-…`, `img-…`). Errors are always `{ \"error\": \"<message>\" }`. Responses are cached at the CDN for about 60 s.\n\nVariables: `baseUrl`, plus `sessionId` and `photoId`, which are filled in from the sessions list when empty. Every request has saved example responses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://www.devfesthr.com",
+      "type": "string"
+    },
+    {
+      "key": "sessionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "photoId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Sessions",
+      "item": [
+        {
+          "name": "GET /api/sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('CORS is open to any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is JSON', () => pm.response.to.have.header('Content-Type', /application\\/json/));",
+                  "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'presenters'];",
+                  "const checkSession = (s) => {",
+                  "    pm.expect(s).to.have.all.keys(SESSION_KEYS);",
+                  "    pm.expect(s.id).to.match(/^ses-[0-9a-f]{12}$/);",
+                  "    pm.expect(['talk', 'workshop', 'pitch']).to.include(s.type);",
+                  "    pm.expect(Date.parse(s.startTime)).to.be.below(Date.parse(s.endTime));",
+                  "    s.presenters.forEach((p) => pm.expect(p).to.have.all.keys(['name', 'company', 'photoUrl']));",
+                  "};",
+                  "const body = pm.response.json();",
+                  "pm.test('Has the event block', () => pm.expect(body.event).to.eql({\"name\":\"GDG DevFest Croatia 2026\",\"date\":\"2026-12-05\",\"timezone\":\"Europe/Zagreb\"}));",
+                  "pm.test('sessions are well formed', () => { pm.expect(body.sessions).to.be.an('array'); body.sessions.forEach(checkSession); });",
+                  "pm.test('Sessions are in chronological order', () => { const t = body.sessions.map((s) => Date.parse(s.startTime)); pm.expect(t).to.eql([...t].sort((a, b) => a - b)); });",
+                  "const type = pm.request.url.query.get('type');",
+                  "if (type) pm.test('Only the requested type', () => body.sessions.forEach((s) => pm.expect(s.type).to.eql(type.toLowerCase())));",
+                  "// Remember a real session and photo for the other requests.",
+                  "if (!type && body.sessions.length) pm.collectionVariables.set('sessionId', body.sessions[0].id);",
+                  "const photoUrl = body.sessions.flatMap((s) => s.presenters).map((p) => p.photoUrl).find(Boolean);",
+                  "const match = photoUrl && photoUrl.match(/\\/api\\/speaker-photos\\/([a-z0-9-]+)/);",
+                  "if (match) pm.collectionVariables.set('photoId', match[1]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions?type=talk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "talk",
+                  "disabled": true,
+                  "description": "Optional. talk, workshop or pitch (case insensitive). Anything else is a 400."
+                }
+              ]
+            },
+            "description": "All published sessions in chronological order, wrapped with the event info.\n\nTick the `type` query parameter to filter: `talk`, `workshop` or `pitch` (case insensitive). Any other value returns 400.\n\nAlso stores `sessionId` and `photoId` for the other requests."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/sessions?type=talk",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "sessions"
+                  ],
+                  "query": [
+                    {
+                      "key": "type",
+                      "value": "talk",
+                      "disabled": true,
+                      "description": "Optional. talk, workshop or pitch (case insensitive). Anything else is a 400."
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "public, s-maxage=60, stale-while-revalidate=300"
+                }
+              ],
+              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Croatia 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": [\n    {\n      \"id\": \"ses-3fa9c27b01de\",\n      \"type\": \"talk\",\n      \"title\": \"Gemini in production: what nobody told us\",\n      \"description\": \"Lessons from our first year running Gemini in production.\",\n      \"room\": \"Talks\",\n      \"startTime\": \"2026-12-05T10:15:00+01:00\",\n      \"endTime\": \"2026-12-05T10:45:00+01:00\",\n      \"presenters\": [\n        {\n          \"name\": \"Ana Anić\",\n          \"company\": \"Firma d.o.o.\",\n          \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n        }\n      ]\n    }\n  ]\n}"
+            },
+            {
+              "name": "200 OK · ?type=workshop with none published",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/sessions?type=talk",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "sessions"
+                  ],
+                  "query": [
+                    {
+                      "key": "type",
+                      "value": "talk",
+                      "disabled": true,
+                      "description": "Optional. talk, workshop or pitch (case insensitive). Anything else is a 400."
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "public, s-maxage=60, stale-while-revalidate=300"
+                }
+              ],
+              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Croatia 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": []\n}"
+            },
+            {
+              "name": "400 Bad Request · ?type=keynote",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/sessions?type=keynote",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "sessions"
+                  ],
+                  "query": [
+                    {
+                      "key": "type",
+                      "value": "keynote"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "public, s-maxage=60, stale-while-revalidate=300"
+                }
+              ],
+              "body": "{\n  \"error\": \"Invalid type. Use 'talk', 'workshop' or 'pitch'.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /api/sessions/:id",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('sessionId') && pm.collectionVariables.get('photoId')) return;",
+                  "pm.sendRequest({ url: pm.variables.get('baseUrl') + '/api/sessions', header: { Accept: 'application/json' } }, (err, res) => {",
+                  "    if (err || res.code !== 200) return;",
+                  "    const sessions = res.json().sessions || [];",
+                  "    if (sessions.length) pm.collectionVariables.set('sessionId', sessions[0].id);",
+                  "    const photoUrl = sessions.flatMap((s) => s.presenters).map((p) => p.photoUrl).find(Boolean);",
+                  "    const match = photoUrl && photoUrl.match(/\\/api\\/speaker-photos\\/([a-z0-9-]+)/);",
+                  "    if (match) pm.collectionVariables.set('photoId', match[1]);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('CORS is open to any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'presenters'];",
+                  "const checkSession = (s) => {",
+                  "    pm.expect(s).to.have.all.keys(SESSION_KEYS);",
+                  "    pm.expect(s.id).to.match(/^ses-[0-9a-f]{12}$/);",
+                  "    pm.expect(['talk', 'workshop', 'pitch']).to.include(s.type);",
+                  "    pm.expect(Date.parse(s.startTime)).to.be.below(Date.parse(s.endTime));",
+                  "    s.presenters.forEach((p) => pm.expect(p).to.have.all.keys(['name', 'company', 'photoUrl']));",
+                  "};",
+                  "const session = pm.response.json();",
+                  "pm.test('Is the session itself, without the event wrapper', () => { pm.expect(session).to.not.have.property('event'); checkSession(session); });",
+                  "pm.test('Id matches the request', () => pm.expect(session.id).to.eql(pm.variables.replaceIn(pm.request.url.variables.get('id'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sessionId}}",
+                  "description": "Session id from the list response, e.g. ses-3fa9c27b01de. Ids are opaque: never build or guess one."
+                }
+              ]
+            },
+            "description": "One published session by id. Unknown, hidden and unpublished ids all return the same 404.\n\nThe id comes from `GET /api/sessions`; it is filled in automatically when empty."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/sessions/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "sessions",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{sessionId}}",
+                      "description": "Session id from the list response, e.g. ses-3fa9c27b01de. Ids are opaque: never build or guess one."
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "public, s-maxage=60, stale-while-revalidate=300"
+                }
+              ],
+              "body": "{\n  \"id\": \"ses-3fa9c27b01de\",\n  \"type\": \"talk\",\n  \"title\": \"Gemini in production: what nobody told us\",\n  \"description\": \"Lessons from our first year running Gemini in production.\",\n  \"room\": \"Talks\",\n  \"startTime\": \"2026-12-05T10:15:00+01:00\",\n  \"endTime\": \"2026-12-05T10:45:00+01:00\",\n  \"presenters\": [\n    {\n      \"name\": \"Ana Anić\",\n      \"company\": \"Firma d.o.o.\",\n      \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/sessions/ses-000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "sessions",
+                    "ses-000000000000"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "public, s-maxage=60, stale-while-revalidate=300"
+                }
+              ],
+              "body": "{\n  \"error\": \"Session not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "OPTIONS /api/sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Allows GET', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Methods')).to.include('GET'));",
+                  "pm.test('Allows any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "OPTIONS",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions"
+              ]
+            },
+            "description": "CORS preflight, as a browser sends it before a cross-origin call."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "OPTIONS",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "sessions"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                },
+                {
+                  "key": "Access-Control-Allow-Methods",
+                  "value": "GET, HEAD, OPTIONS"
+                },
+                {
+                  "key": "Access-Control-Max-Age",
+                  "value": "86400"
+                }
+              ],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "OPTIONS /api/sessions/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Allows GET', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Methods')).to.include('GET'));",
+                  "pm.test('Allows any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "OPTIONS",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sessionId}}"
+                }
+              ]
+            },
+            "description": "CORS preflight for a single session."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Speaker photos",
+      "item": [
+        {
+          "name": "GET /api/speaker-photos/:id",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('sessionId') && pm.collectionVariables.get('photoId')) return;",
+                  "pm.sendRequest({ url: pm.variables.get('baseUrl') + '/api/sessions', header: { Accept: 'application/json' } }, (err, res) => {",
+                  "    if (err || res.code !== 200) return;",
+                  "    const sessions = res.json().sessions || [];",
+                  "    if (sessions.length) pm.collectionVariables.set('sessionId', sessions[0].id);",
+                  "    const photoUrl = sessions.flatMap((s) => s.presenters).map((p) => p.photoUrl).find(Boolean);",
+                  "    const match = photoUrl && photoUrl.match(/\\/api\\/speaker-photos\\/([a-z0-9-]+)/);",
+                  "    if (match) pm.collectionVariables.set('photoId', match[1]);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is an image', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^image\\//));",
+                  "pm.test('Is not sniffable', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));",
+                  "pm.test('CORS is open to any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/speaker-photos/:id?v=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "speaker-photos",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "v",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Cache-busting version already included in photoUrl. Not needed when calling by hand."
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{photoId}}",
+                  "description": "Photo id from a presenter photoUrl, e.g. img-9b1e44d0a7c2. In practice just use photoUrl as is."
+                }
+              ]
+            },
+            "description": "The photo of a presenter, only while the speaker is visible. Do not build this URL: every presenter has a ready-made absolute `photoUrl` (or `null`) in the session response.\n\nUnknown id, hidden speaker and no photo all return the same JSON 404, which is never cached."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/speaker-photos/:id?v=1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "speaker-photos",
+                    ":id"
+                  ],
+                  "query": [
+                    {
+                      "key": "v",
+                      "value": "1",
+                      "disabled": true,
+                      "description": "Cache-busting version already included in photoUrl. Not needed when calling by hand."
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{photoId}}",
+                      "description": "Photo id from a presenter photoUrl, e.g. img-9b1e44d0a7c2. In practice just use photoUrl as is."
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "image/webp"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "public, max-age=3600, s-maxage=3600"
+                },
+                {
+                  "key": "X-Content-Type-Options",
+                  "value": "nosniff"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                }
+              ],
+              "body": "(image bytes)"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/speaker-photos/img-000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "speaker-photos",
+                    "img-000000000000"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                },
+                {
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "*"
+                }
+              ],
+              "body": "{\n  \"error\": \"Photo not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "OPTIONS /api/speaker-photos/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Allows GET', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Methods')).to.include('GET'));",
+                  "pm.test('Allows any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "OPTIONS",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/speaker-photos/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "speaker-photos",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{photoId}}"
+                }
+              ]
+            },
+            "description": "CORS preflight for a photo."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

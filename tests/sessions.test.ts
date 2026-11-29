@@ -193,7 +193,7 @@ describe('the public functions read Firestore', () => {
 
 describe('event and types', () => {
     it('describes the event', () => {
-        expect(getEvent()).toEqual({ name: 'GDG DevFest Zagreb 2026', date: '2026-12-05', timezone: 'Europe/Zagreb' });
+        expect(getEvent()).toEqual({ name: 'GDG DevFest Croatia 2026', date: '2026-12-05', timezone: 'Europe/Zagreb' });
     });
 
     it('isSessionType accepts talk, workshop and pitch, lowercase only', () => {

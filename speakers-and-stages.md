@@ -113,7 +113,7 @@ Base URL `siteConfig.url` (`https://www.devfesthr.com`; also used for photo URLs
 
 | Field | Source |
 | --- | --- |
-| `id` | the agenda item's document id, e.g. `1015-talks`. Fixed when the item is created: editing times, stage or text never changes it. **Never delete and re-create an item** that participants may have rated; participants' ratings and comments are linked to the id |
+| `id` | the agenda item's document id: opaque and random, e.g. `ses-3fa9c27b01de` (`newSessionId()` in `lib/ids.ts`). It carries no time or name, and editing times, stage or text never changes it. **Never delete and re-create an item** that participants may have rated; participants' ratings and comments are linked to the id |
 | `type` | the linked speaker's type (Talk, Workshop, Pitch). Without a speaker record: the Workshops column is `workshop`, anything else `talk` |
 | `title`, `description` | the item's own text, else the linked speaker's talk title and description (`''` when there is none) |
 | `room` | the item's stage (column) name from `/admin/agenda` |

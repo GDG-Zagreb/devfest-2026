@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "id": "0900-all",
+      "id": "ses-f9ceaf12fabe",
       "track": "all",
       "kind": "general",
       "startTime": "2026-12-05T09:00:00+01:00",
@@ -10,7 +10,7 @@
       "isPublishable": false
     },
     {
-      "id": "1000-all",
+      "id": "ses-9a0969361f08",
       "track": "all",
       "kind": "general",
       "startTime": "2026-12-05T10:00:00+01:00",
@@ -19,7 +19,7 @@
       "isPublishable": true
     },
     {
-      "id": "1015-talks",
+      "id": "ses-d3d92568bca6",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T10:15:00+01:00",
@@ -28,7 +28,7 @@
       "isPublishable": true
     },
     {
-      "id": "1015-workshops",
+      "id": "ses-94ed7360063a",
       "track": "workshops",
       "kind": "session",
       "startTime": "2026-12-05T10:15:00+01:00",
@@ -37,7 +37,7 @@
       "isPublishable": true
     },
     {
-      "id": "1015-builders",
+      "id": "ses-78d5881d7d64",
       "track": "builders",
       "kind": "general",
       "startTime": "2026-12-05T10:15:00+01:00",
@@ -46,7 +46,7 @@
       "isPublishable": true
     },
     {
-      "id": "1045-talks",
+      "id": "ses-3f329a2eab00",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T10:45:00+01:00",
@@ -55,7 +55,7 @@
       "isPublishable": true
     },
     {
-      "id": "1115-talks",
+      "id": "ses-a1e2f15c2362",
       "track": "talks",
       "kind": "break",
       "startTime": "2026-12-05T11:15:00+01:00",
@@ -64,7 +64,7 @@
       "isPublishable": true
     },
     {
-      "id": "1130-talks",
+      "id": "ses-f94a8f557f27",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T11:30:00+01:00",
@@ -73,7 +73,7 @@
       "isPublishable": true
     },
     {
-      "id": "1130-workshops",
+      "id": "ses-a5c3c097414f",
       "track": "workshops",
       "kind": "session",
       "startTime": "2026-12-05T11:30:00+01:00",
@@ -83,7 +83,7 @@
       "isPublishable": false
     },
     {
-      "id": "1130-builders",
+      "id": "ses-c9aaaeeb25fc",
       "track": "builders",
       "kind": "general",
       "startTime": "2026-12-05T11:30:00+01:00",
@@ -93,7 +93,7 @@
       "isPublishable": true
     },
     {
-      "id": "1200-talks",
+      "id": "ses-f88693023643",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T12:00:00+01:00",
@@ -102,7 +102,7 @@
       "isPublishable": true
     },
     {
-      "id": "1230-talks",
+      "id": "ses-806f2d056b98",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T12:30:00+01:00",
@@ -111,7 +111,7 @@
       "isPublishable": true
     },
     {
-      "id": "1300-talks",
+      "id": "ses-177ab9b206bd",
       "track": "talks",
       "kind": "break",
       "startTime": "2026-12-05T13:00:00+01:00",
@@ -120,7 +120,7 @@
       "isPublishable": true
     },
     {
-      "id": "1400-talks",
+      "id": "ses-d5ade8b5c892",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T14:00:00+01:00",
@@ -130,7 +130,7 @@
       "isPublishable": false
     },
     {
-      "id": "1400-workshops",
+      "id": "ses-50fa7f897590",
       "track": "workshops",
       "kind": "session",
       "startTime": "2026-12-05T14:00:00+01:00",
@@ -140,7 +140,7 @@
       "isPublishable": false
     },
     {
-      "id": "1400-builders",
+      "id": "ses-4cab3e96f18c",
       "track": "builders",
       "kind": "general",
       "startTime": "2026-12-05T14:00:00+01:00",
@@ -149,7 +149,7 @@
       "isPublishable": true
     },
     {
-      "id": "1430-talks",
+      "id": "ses-6c336c5a4c3b",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T14:30:00+01:00",
@@ -159,7 +159,7 @@
       "isPublishable": false
     },
     {
-      "id": "1500-talks",
+      "id": "ses-a5b6b07e4583",
       "track": "talks",
       "kind": "break",
       "startTime": "2026-12-05T15:00:00+01:00",
@@ -168,7 +168,7 @@
       "isPublishable": true
     },
     {
-      "id": "1500-builders",
+      "id": "ses-88756bae3721",
       "track": "builders",
       "kind": "break",
       "startTime": "2026-12-05T15:00:00+01:00",
@@ -177,7 +177,7 @@
       "isPublishable": true
     },
     {
-      "id": "1515-talks",
+      "id": "ses-0181ede4662b",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T15:15:00+01:00",
@@ -187,7 +187,7 @@
       "isPublishable": false
     },
     {
-      "id": "1515-builders",
+      "id": "ses-dc6ecf6ba9e1",
       "track": "builders",
       "kind": "session",
       "startTime": "2026-12-05T15:15:00+01:00",
@@ -196,7 +196,7 @@
       "isPublishable": true
     },
     {
-      "id": "1545-talks",
+      "id": "ses-f8477aca4d68",
       "track": "talks",
       "kind": "session",
       "startTime": "2026-12-05T15:45:00+01:00",
@@ -206,7 +206,7 @@
       "isPublishable": false
     },
     {
-      "id": "1545-builders",
+      "id": "ses-a1d37bddb996",
       "track": "builders",
       "kind": "session",
       "startTime": "2026-12-05T15:45:00+01:00",
@@ -216,7 +216,7 @@
       "isPublishable": false
     },
     {
-      "id": "1615-talks",
+      "id": "ses-6b55d09de6c6",
       "track": "talks",
       "kind": "break",
       "startTime": "2026-12-05T16:15:00+01:00",
@@ -225,7 +225,7 @@
       "isPublishable": true
     },
     {
-      "id": "1630-all",
+      "id": "ses-03f943aaf3cf",
       "track": "all",
       "kind": "general",
       "startTime": "2026-12-05T16:30:00+01:00",
@@ -235,7 +235,7 @@
       "isPublishable": true
     },
     {
-      "id": "1730-all",
+      "id": "ses-36fc511d7f36",
       "track": "all",
       "kind": "general",
       "startTime": "2026-12-05T17:30:00+01:00",

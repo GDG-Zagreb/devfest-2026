@@ -9,12 +9,18 @@ const API_HEADERS = {
     'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
 };
 
-export function apiJson(body: unknown, status = 200) {
-    return NextResponse.json(body, { status, headers: API_HEADERS });
+export const API_CORS_HEADERS = {
+    'Access-Control-Allow-Origin': API_HEADERS['Access-Control-Allow-Origin'],
+    'Access-Control-Allow-Methods': API_HEADERS['Access-Control-Allow-Methods'],
+};
+
+export function apiJson(body: unknown, status = 200, headers: Record<string, string> = {}) {
+    return NextResponse.json(body, { status, headers: { ...API_HEADERS, ...headers } });
 }
 
-export function apiError(message: string, status: number) {
-    return apiJson({ error: message }, status);
+/** Every API error is `{ "error": "<message>" }`. Pass `headers` to override the default CDN caching. */
+export function apiError(message: string, status: number, headers: Record<string, string> = {}) {
+    return apiJson({ error: message }, status, headers);
 }
 
 export function apiPreflight() {

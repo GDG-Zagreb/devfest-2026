@@ -7,7 +7,7 @@ import { iso, NOW, speaker } from './helpers/fixtures';
 vi.mock('@/lib/firebase-admin', () => fakeFirebaseAdmin());
 
 import { getSpeakerPhoto, listSpeakers, saveSpeaker, updateSpeaker, type SpeakerInput } from '@/app/admin/actions';
-import { MAX_FEATURED, UPLOADED_PHOTO_PREFIX } from '@/lib/speaker-constants';
+import { MAX_FEATURED, UPLOADED_PHOTO_PREFIX, uploadedPhotoId } from '@/lib/speaker-constants';
 
 // The first bytes decide the type, not what the browser claims. These are tiny but valid-looking images.
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0]).toString('base64');
@@ -47,6 +47,8 @@ afterEach(() => {
 });
 
 const ada = (overrides: Record<string, unknown> = {}) => ({ ...speaker(), order: 0, ...overrides });
+/** The id the photo of a stored speaker lives under (taken from the speaker's imgSrc, like the site does). */
+const photoIdOf = (speakerId: string) => uploadedPhotoId(String(db.read('speakers', speakerId)?.imgSrc)) ?? 'none';
 
 describe('who may call the speaker actions', () => {
     it('refuses someone who is not on the allowlist, and writes and revalidates nothing', async () => {
@@ -191,8 +193,10 @@ describe('saveSpeaker: creating', () => {
         expect(result).toMatchObject({ ok: true, data: { id: 'duro-simic', status: 'hidden', isPublishable: false, isFeatured: false } });
         const stored = db.read('speakers', 'duro-simic');
         expect(stored).toMatchObject({ isPublishable: false, isFeatured: false, order: 5, type: 'Talk' });
-        expect(stored?.imgSrc).toMatch(new RegExp(`^${UPLOADED_PHOTO_PREFIX}duro-simic\\?v=\\d+$`));
-        expect(db.read('speakerPhotos', 'duro-simic')).toMatchObject({ contentType: 'image/jpeg' });
+        // The photo has its own opaque id: nothing of the speaker's name is in the public photo URL.
+        expect(stored?.imgSrc).toMatch(new RegExp(`^${UPLOADED_PHOTO_PREFIX}img-[0-9a-f]{12}\\?v=\\d+$`));
+        expect(db.read('speakerPhotos', photoIdOf('duro-simic'))).toMatchObject({ contentType: 'image/jpeg' });
+        expect(db.read('speakerPhotos', 'duro-simic')).toBeUndefined();
         expect(updateTag).toHaveBeenCalledWith('speakers');
     });
 
@@ -239,7 +243,7 @@ describe('saveSpeaker: creating', () => {
             const types = [] as unknown[];
             for (const [name, photo] of [['A One', JPEG], ['B Two', PNG], ['C Three', WEBP]] as const) {
                 await saveSpeaker(ADMIN_TOKEN, null, input({ speakerName: name, photo }));
-                types.push(db.read('speakerPhotos', name.toLowerCase().replace(' ', '-'))?.contentType);
+                types.push(db.read('speakerPhotos', photoIdOf(name.toLowerCase().replace(' ', '-')))?.contentType);
             }
             expect(types).toEqual(['image/jpeg', 'image/png', 'image/webp']);
         });
@@ -259,6 +263,8 @@ describe('saveSpeaker: creating', () => {
             await saveSpeaker(ADMIN_TOKEN, null, input());
             expect(await getSpeakerPhoto(ADMIN_TOKEN, 'grace-hopper')).toEqual({ ok: true, data: { contentType: 'image/jpeg', base64: JPEG } });
             expect(await getSpeakerPhoto(ADMIN_TOKEN, 'nobody')).toEqual({ ok: true, data: null });
+            db.seed('speakers', { ada: ada() }); // a static (archive style) photo has nothing stored in Firestore
+            expect(await getSpeakerPhoto(ADMIN_TOKEN, 'ada')).toEqual({ ok: true, data: null });
             expect(await getSpeakerPhoto(ADMIN_TOKEN, '../speakers')).toEqual({ ok: false, error: 'Invalid speaker.' });
         });
     });
@@ -273,6 +279,7 @@ describe('saveSpeaker: editing', () => {
         const result = await saveSpeaker(ADMIN_TOKEN, 'ada', input({ speakerName: 'Ada Lovelace', name: 'New title', photo: undefined }));
         expect(result).toMatchObject({ ok: true, data: { title: 'New title', isPublishable: true, isFeatured: true } });
         expect(db.read('speakers', 'ada')).toMatchObject({ name: 'New title', isPublishable: true, isFeatured: true, order: 0 });
+        expect(db.read('speakers', 'ada')?.imgSrc).toBe(ada().imgSrc);
         expect(db.read('speakerPhotos', 'ada')).toBeUndefined();
     });
 
@@ -288,10 +295,21 @@ describe('saveSpeaker: editing', () => {
         expect(db.read('speakers', 'ada')).not.toHaveProperty('bio');
     });
 
-    it('a new photo replaces the stored one and bumps the cache-busting version', async () => {
+    it('a first uploaded photo gets an opaque id, not the speaker slug', async () => {
         await saveSpeaker(ADMIN_TOKEN, 'ada', input({ speakerName: 'Ada Lovelace', photo: PNG }));
-        expect(db.read('speakerPhotos', 'ada')).toMatchObject({ contentType: 'image/png' });
-        expect(db.read('speakers', 'ada')?.imgSrc).toMatch(/^\/api\/speaker-photos\/ada\?v=\d+$/);
+        expect(db.read('speakerPhotos', photoIdOf('ada'))).toMatchObject({ contentType: 'image/png' });
+        expect(db.read('speakerPhotos', 'ada')).toBeUndefined();
+        expect(db.read('speakers', 'ada')?.imgSrc).toMatch(/^\/api\/speaker-photos\/img-[0-9a-f]{12}\?v=\d+$/);
+    });
+
+    it('replacing a photo keeps its id (so the URL stays valid) and bumps the cache-busting version', async () => {
+        db.seed('speakers', { ada: ada({ imgSrc: '/api/speaker-photos/img-0123456789ab?v=1' }) });
+        db.seed('speakerPhotos', { 'img-0123456789ab': { data: Buffer.from([0xff, 0xd8, 0xff]), contentType: 'image/jpeg', updatedAt: 1 } });
+        await saveSpeaker(ADMIN_TOKEN, 'ada', input({ speakerName: 'Ada Lovelace', photo: PNG }));
+        expect(db.read('speakerPhotos', 'img-0123456789ab')).toMatchObject({ contentType: 'image/png' });
+        const imgSrc = String(db.read('speakers', 'ada')?.imgSrc);
+        expect(imgSrc).toMatch(/^\/api\/speaker-photos\/img-0123456789ab\?v=\d+$/);
+        expect(imgSrc).not.toBe('/api/speaker-photos/img-0123456789ab?v=1');
     });
 
     it('refuses an unknown speaker and bad ids', async () => {

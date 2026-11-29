@@ -56,7 +56,7 @@ export type EventInfo = {
 };
 
 const EVENT: EventInfo = {
-    name: 'GDG DevFest Zagreb 2026',
+    name: 'GDG DevFest Croatia 2026',
     date: '2026-12-05',
     timezone: 'Europe/Zagreb',
 };

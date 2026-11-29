@@ -5,7 +5,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 import { AdminError, guard, type ActionResult } from '@/lib/admin-auth';
 import { getDb } from '@/lib/firebase-admin';
-import { MAX_FEATURED, SPEAKER_TYPES, UPLOADED_PHOTO_PREFIX } from '@/lib/speaker-constants';
+import { newPhotoId } from '@/lib/ids';
+import { MAX_FEATURED, SPEAKER_TYPES, UPLOADED_PHOTO_PREFIX, uploadedPhotoId } from '@/lib/speaker-constants';
 import { isLive, SPEAKERS_CACHE_TAG, validateSchedule, type SpeakerRecord } from '@/lib/speakers';
 
 /** Speaker actions. Auth (ID token + ADMIN_EMAILS allowlist) lives in lib/admin-auth.ts and runs in every action. */
@@ -268,6 +269,8 @@ export async function saveSpeaker(
         const batch = db.batch();
         const now = Date.now();
         let saved: Record<string, unknown>;
+        // The photo has its own opaque id (never the speaker's name). It stays the same when the photo is replaced.
+        let photoId = newPhotoId();
 
         if (id === null) {
             const newId = slugify(clean.speakerName);
@@ -283,7 +286,7 @@ export async function saveSpeaker(
 
             saved = {
                 ...clean,
-                imgSrc: `${UPLOADED_PHOTO_PREFIX}${newId}?v=${now}`,
+                imgSrc: `${UPLOADED_PHOTO_PREFIX}${photoId}?v=${now}`,
                 isPublishable: false,
                 isFeatured: false,
                 order: (orders.length > 0 ? Math.max(...orders) : -1) + 1,
@@ -307,7 +310,8 @@ export async function saveSpeaker(
             delete update.speakerName; // unchanged (checked above), so not rewritten
             if (!clean.company) update.company = FieldValue.delete();
             if (!clean.bio) update.bio = FieldValue.delete();
-            if (photo) update.imgSrc = `${UPLOADED_PHOTO_PREFIX}${id}?v=${now}`;
+            photoId = uploadedPhotoId(String(current.imgSrc ?? '')) ?? photoId;
+            if (photo) update.imgSrc = `${UPLOADED_PHOTO_PREFIX}${photoId}?v=${now}`;
             batch.update(ref, update);
 
             saved = { ...current, ...clean };
@@ -317,7 +321,7 @@ export async function saveSpeaker(
         }
 
         if (photo) {
-            batch.set(db.collection('speakerPhotos').doc(id), { data: photo.data, contentType: photo.contentType, updatedAt: now });
+            batch.set(db.collection('speakerPhotos').doc(photoId), { data: photo.data, contentType: photo.contentType, updatedAt: now });
         }
         await batch.commit();
 
@@ -337,7 +341,12 @@ export async function getSpeakerPhoto(
 ): Promise<ActionResult<{ contentType: string; base64: string } | null>> {
     return guard(idToken, async () => {
         if (typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id)) throw new AdminError('Invalid speaker.');
-        const doc = await getDb().collection('speakerPhotos').doc(id).get();
+        const db = getDb();
+        // The photo is stored under its own id, which the speaker's imgSrc points at.
+        const speaker = await db.collection('speakers').doc(id).get();
+        const photoId = uploadedPhotoId(String(speaker.data()?.imgSrc ?? ''));
+        if (!photoId) return null;
+        const doc = await db.collection('speakerPhotos').doc(photoId).get();
         const data = doc.data();
         if (!data) return null;
         return { contentType: String(data.contentType), base64: Buffer.from(data.data).toString('base64') };

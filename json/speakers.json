@@ -8,7 +8,7 @@
       "name": "You don't need Fable for that: comparing Jev, open models, and classical ML approach to text classification",
       "info": "When you have a powerful hammer, everything looks like a nail. But many tasks can be done faster and cheaper using smaller, local, or specialized models. We'll compare how several different approaches fare on a typical AI task: text classification.",
       "bio": "Senko Rašić has been a software engineer and an active member of the Croatian developer community for several decades, creating a Linux distribution, cofounding the local Ubuntu user group and the WebCamp Zagreb conference. He maintains Cijene API, an open-source project that collects 10 million retail prices a day. Today at VibeScale he helps companies adopt AI in their software development practices and integrate AI into their products.",
-      "imgSrc": "/api/speaker-photos/senko-rasic",
+      "imgSrc": "/api/speaker-photos/img-f1ff640aee33",
       "isFeatured": false,
       "isPublishable": true
     },
@@ -19,7 +19,7 @@
       "name": "Loop Engineering",
       "info": "Move beyond constant prompting and build systems where AI works in a loop while you oversee the process. Discover Loop Engineering: give AI larger tasks and spend less time micromanaging every step. Then look beyond development: you’ve built it - now what? Explore how marketing, sales, and distribution become essential parts of building something successful.",
       "bio": "Josip is a software developer with deep experience in Flutter, native iOS and Android, web, and Firebase. With over 50 apps shipped, he combines modern AI-driven workflows without AI vibe-coded slop. Organizer of Flutter Croatia.",
-      "imgSrc": "/api/speaker-photos/josip-krnjic",
+      "imgSrc": "/api/speaker-photos/img-b75d08cd4e44",
       "isFeatured": false,
       "isPublishable": true
     },
@@ -31,7 +31,7 @@
       "name": "AI Is a Good Developer. Be an Excellent One.",
       "info": "AI can now do what a good developer does: take a clear spec and write code that works. So what's left for us? Everything that makes a developer excellent. Drawing on his journey from designer to founder to Head of Product, Robert breaks down the difference between good and excellent developers, from questioning the ticket instead of just building it to knowing when the AI is confidently wrong. With everyday analogies and real stories from building products and teams, this talk is for students wondering if they'll have a job in five years and seniors deciding what to grow into next.",
       "bio": "Robert is Head of Product at Barricade Systems in Norway. He started as a designer and became creative director for some of Romania's most successful educational books for kids. Since then, he has shipped his own games to every major platform, helped launch dozens of apps with millions of downloads, built platforms for the NHS, construction companies and Silicon Valley startups, and founded his own company. He builds and leads product teams, and believes job titles are a starting point, not a limit.",
-      "imgSrc": "/api/speaker-photos/robert-szocs",
+      "imgSrc": "/api/speaker-photos/img-cd4c6231e93e",
       "isFeatured": false,
       "isPublishable": true
     },
@@ -43,7 +43,7 @@
       "name": "Agentificum Maleficarum: How to Tame Your Agents, Swarms and Humans",
       "info": "Are AI agents really as complicated as the hype makes them sound? Ian will cut through the myths around magic prompts, agent swarms, and AI-powered workflows, sharing practical ways to build agents and processes you can trust.",
       "bio": "With 15+ years of engineering experience, he will explore how these practices can work for individuals and scale across teams.",
-      "imgSrc": "/api/speaker-photos/ian-rumac",
+      "imgSrc": "/api/speaker-photos/img-36e35826b34c",
       "isFeatured": true,
       "isPublishable": true
     },
@@ -55,7 +55,7 @@
       "name": "Curious about building AI agents but unsure where to begin?",
       "info": "Vasudev will walk through the fundamentals of agent design, including how to balance human guidance with autonomous decisions, choose the right tools, and think through real-world trade-offs.This is a practical starting point for developers and newcomers who want to build AI systems that actually work.",
       "bio": "Vasudev is a seasoned professional currently serving as a Principal Engineer at ISS Stoxx (Deutsche Börse Group). With a wealth of experience in Google Cloud Platform (GCP), big data, and data architectures, Vasudev has consistently demonstrated his prowess in implementing industry-leading products recognized by Gartner. His journey in the world of technology has encompassed stints at organizations like Hitachi and Ford, where he honed his expertise in data engineering and analysis. Vasudev is not only a practitioner but also an active mentor, deeply committed to fostering talent and contributing to open-source technologies. As a thought leader in his field, Vasudev has shared his insights and knowledge with a global audience through over 30 impactful talks, mentorship programs, and supporting startups. Vasudev continues to inspire and innovate, driving transformative change in the world of data and technology.",
-      "imgSrc": "/api/speaker-photos/vasudev-maduri",
+      "imgSrc": "/api/speaker-photos/img-0c3024b64b66",
       "isFeatured": true,
       "isPublishable": true
     },
@@ -67,7 +67,7 @@
       "name": "This is the End!? Being a Software Developer in the AI Age",
       "info": "The world of software engineering is undergoing a drastic and rapid transformation. And many developers are asking themselves if they will become obsolete very soon. This presentation tries to answer this a bit differently by asking: Do we still need the traditional split of specializations—like frontend, mobile, and backend developers? To understand that, it is worth explaining why this split happened in the first place. It will give us a clearer picture of the current situation and what skill sets are needed going forward. As Grady Booch recently noted, we have entered the 3rd Golden Age of Software Development. Join us to discuss how we got here and where we can go in this new era, focusing on why human-centric skills, such as system architecture and ethical judgment, are more critical than ever. Let's talk about how we got here and where we can go from here in the new era.",
       "bio": "Danny is a developer at heart, regularly writing and talking about development and testing, and is a Google Developer Expert for Android. He worked for companies like Groupon, Viacom, and eBay, writing Android apps, but started his mobile career long before Android with Java ME and BlackBerry applications. After transitioning to full-stack development at SoundCloud, he now spends his time across various frontend and backend technologies and products, usually with a few trusted AI agents.",
-      "imgSrc": "/api/speaker-photos/danny-preussler",
+      "imgSrc": "/api/speaker-photos/img-99e321e4bee9",
       "isFeatured": false,
       "isPublishable": true
     },
@@ -79,7 +79,7 @@
       "name": "What If We Rebuilt the Software Stack?",
       "info": "For decades, we've built software by assembling general-purpose frameworks, databases and runtimes. What if AI coding agents make building our own cheaper than reusing theirs?\n\nI'll share experiments once too ambitious for one developer: a creative coding framework that grew into a GPU cross-compiler with hardware ray tracing, and a UI framework that compiles TypeScript to native code.\n\nIf building software gets this cheap, should we keep assembling general-purpose layers, or build vertically integrated stacks tailored to each problem?",
       "bio": "Oleg Pustovit is a Senior Fullstack and UX Engineer at Exponential, Cox Enterprises' AI startup accelerator, where he works with early-stage Silicon Valley startups in AI and robotics. He has been a tech lead and a fractional CTO, building full-stack web products and the cloud infrastructure behind them, from frontend and APIs to AWS. He started as a 3D designer and technical artist, licensing work to companies including Adobe. In his own time he builds developer tools, graphics and UI experiments.",
-      "imgSrc": "/api/speaker-photos/oleg-pustovit",
+      "imgSrc": "/api/speaker-photos/img-e7de77eb4cba",
       "isFeatured": true,
       "isPublishable": true
     }

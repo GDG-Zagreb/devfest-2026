@@ -13,7 +13,7 @@ const BASE_URL = siteConfig.url;
 
 // Sample data for the docs only, not the real programme.
 const talk = `{
-  "id": "1015-talks",
+  "id": "ses-3fa9c27b01de",
   "type": "talk",
   "title": "Gemini in production: what nobody told us",
   "description": "Lessons from our first year running Gemini in production.",
@@ -24,13 +24,13 @@ const talk = `{
     {
       "name": "Ana Anić",
       "company": "Firma d.o.o.",
-      "photoUrl": "${BASE_URL}/api/speaker-photos/ana-anic?v=1795873451827"
+      "photoUrl": "${BASE_URL}/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827"
     }
   ]
 }`;
 
 const workshop = `{
-  "id": "1015-workshops",
+  "id": "ses-b7d04e19a6c2",
   "type": "workshop",
   "title": "From zero to Cloud Run",
   "description": "Hands-on workshop: deploy a Node app to Cloud Run.",
@@ -50,7 +50,7 @@ const indent = (json: string) =>
         .join('\n');
 
 const event = `  "event": {
-    "name": "GDG DevFest Zagreb 2026",
+    "name": "GDG DevFest Croatia 2026",
     "date": "2026-12-05",
     "timezone": "Europe/Zagreb"
   },`;
@@ -171,7 +171,7 @@ const Builders = () => (
                     Returns the session object itself, without the{' '}
                     <code className={inlineCode}>event</code> wrapper.
                 </p>
-                <CodeBlock label='Request' code={`curl -s ${BASE_URL}/api/sessions/1015-talks`} />
+                <CodeBlock label='Request' code={`curl -s ${BASE_URL}/api/sessions/ses-3fa9c27b01de`} />
                 <CodeBlock label='Response · 200 OK' code={talk} />
             </div>
 
@@ -183,7 +183,7 @@ const Builders = () => (
                 </p>
                 <CodeBlock
                     label='404 Not Found · unknown session id'
-                    code={`curl -s ${BASE_URL}/api/sessions/9999-talks
+                    code={`curl -s ${BASE_URL}/api/sessions/ses-000000000000
 
 {
   "error": "Session not found"
@@ -252,7 +252,7 @@ const Builders = () => (
                     <li>
                         Key your ratings and comments on{' '}
                         <code className={inlineCode}>id</code>. Ids are stable and are
-                        never reused. They look like <code className={inlineCode}>1015-talks</code>, but treat them as opaque.
+                        never reused. They look like <code className={inlineCode}>ses-3fa9c27b01de</code>: random, with no meaning, so never build or guess one. Take ids from the list response.
                     </li>
                     <li>
                         <code className={inlineCode}>company</code> and{' '}
