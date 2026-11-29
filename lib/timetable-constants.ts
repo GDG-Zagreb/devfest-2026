@@ -14,3 +14,6 @@ export const DEFAULT_STAGE_NAMES: StageNames = {
 };
 
 export const MAX_STAGE_NAME = 60;
+
+/** The one day of the conference (Zagreb time). New agenda items are created on this day. */
+export const CONFERENCE_DATE = '2026-12-05';

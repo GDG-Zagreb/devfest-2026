@@ -1,7 +1,7 @@
 import { siteConfig } from '@/config/site';
 import { getSpeakerData, type SpeakerData, type SpeakerRecord } from '@/lib/speakers';
 import { getStageNames, getTimetableRecords, itemOutcome, speakerLookup, type TimetableRecord } from '@/lib/timetable';
-import type { StageNames } from '@/lib/timetable-constants';
+import { CONFERENCE_DATE, type StageNames } from '@/lib/timetable-constants';
 
 /**
  * Conference Sessions API data layer (public, read-only, used by the builder track).
@@ -57,7 +57,7 @@ export type EventInfo = {
 
 const EVENT: EventInfo = {
     name: 'GDG DevFest Croatia 2026',
-    date: '2026-12-05',
+    date: CONFERENCE_DATE,
     timezone: 'Europe/Zagreb',
 };
 

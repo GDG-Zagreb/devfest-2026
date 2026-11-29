@@ -2,7 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 /**
  * A tiny in-memory stand-in for the parts of Firestore the app uses (collection/doc get, create, update, set with
- * merge, a one-field `where` + `count`, and write batches). Not a general emulator: just enough to run the
+ * merge, delete, a one-field `where` + `count`, and write batches). Not a general emulator: just enough to run the
  * server actions for real and look at what they stored.
  */
 
@@ -52,6 +52,7 @@ export class FakeFirestore {
             update: async (update: Data) => this.update(collection, id, update),
             set: async (data: Data, options?: { merge?: boolean }) => this.set(collection, id, data, options),
             create: async (data: Data) => this.create(collection, id, data),
+            delete: async () => this.remove(collection, id),
         };
     }
 
@@ -67,6 +68,12 @@ export class FakeFirestore {
         const map = this.table(collection);
         map.set(id, options?.merge ? applyUpdate(map.get(id) ?? {}, data) : applyUpdate({}, data));
         this.writes.push({ op: 'set', path: `${collection}/${id}` });
+    }
+
+    private remove(collection: string, id: string) {
+        // Like Firestore, deleting a document that does not exist is not an error.
+        this.table(collection).delete(id);
+        this.writes.push({ op: 'delete', path: `${collection}/${id}` });
     }
 
     private create(collection: string, id: string, data: Data) {

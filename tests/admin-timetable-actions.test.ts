@@ -6,7 +6,8 @@ import { iso, itemDoc, NOW, speaker } from './helpers/fixtures';
 
 vi.mock('@/lib/firebase-admin', () => fakeFirebaseAdmin());
 
-import { listTimetable, updateStageNames, updateTimetableItem, type TimetableAdminData } from '@/app/admin/timetable-actions';
+import { createTimetableItem, deleteTimetableItem, listTimetable, updateStageNames, updateTimetableItem, type TimetableAdminData } from '@/app/admin/timetable-actions';
+import { isSessionId } from '@/lib/ids';
 import { DEFAULT_STAGE_NAMES } from '@/lib/timetable-constants';
 
 const doc = itemDoc;
@@ -48,11 +49,14 @@ describe('who may call the timetable actions', () => {
             listTimetable('stranger'),
             updateTimetableItem('stranger', 'ses-000000000001', { isPublishable: false }),
             updateStageNames('stranger', DEFAULT_STAGE_NAMES),
+            deleteTimetableItem('stranger', 'ses-000000000001'),
+            createTimetableItem('stranger', { kind: 'break', track: 'talks', startTime: '2026-12-05T16:00:00+01:00', endTime: '2026-12-05T16:15:00+01:00', title: 'Coffee' }),
             updateTimetableItem(undefined as unknown as string, 'ses-000000000001', { isPublishable: false }),
         ]);
         for (const result of results) expect(result.ok).toBe(false);
         expect(db.writes).toEqual([]);
         expect(db.read('timetable', 'ses-000000000001')?.isPublishable).toBe(true);
+        expect(db.read('timetable', 'ses-000000000001')).toBeDefined();
         expect(updateTag).not.toHaveBeenCalled();
         expect(revalidatePath).not.toHaveBeenCalled();
     });
@@ -211,6 +215,127 @@ describe('updateTimetableItem', () => {
         expect(data(await listTimetable(ADMIN_TOKEN)).items.find((i) => i.id === 'ses-000000000001')?.outcome).toBe('tba');
         vi.setSystemTime(new Date(NOW.getTime() + 3_600_000));
         expect(data(await listTimetable(ADMIN_TOKEN)).items.find((i) => i.id === 'ses-000000000001')?.outcome).toBe('shown');
+    });
+});
+
+const NEW_ITEM = {
+    kind: 'break',
+    track: 'talks',
+    startTime: '2026-12-05T16:00:00+01:00',
+    endTime: '2026-12-05T16:15:00+01:00',
+    title: 'Coffee',
+} as const;
+
+describe('createTimetableItem', () => {
+    beforeEach(seedBasics);
+
+    it('creates the item under a new opaque session id, hidden, and returns it in the refreshed list', async () => {
+        const result = await createTimetableItem(ADMIN_TOKEN, NEW_ITEM);
+        if (!result.ok) throw new Error(result.error);
+        const { id, timetable } = result.data;
+        expect(isSessionId(id)).toBe(true);
+        expect(db.read('timetable', id)).toEqual({ ...NEW_ITEM, isPublishable: false });
+        expect(timetable.items.find((i) => i.id === id)).toMatchObject({ title: 'Coffee', isPublishable: false, outcome: 'omitted' });
+        expect(updateTag).toHaveBeenCalledWith('timetable');
+        expect(revalidatePath).toHaveBeenCalledWith('/agenda');
+    });
+
+    it('gives every item its own id', async () => {
+        const ids = await Promise.all([createTimetableItem(ADMIN_TOKEN, NEW_ITEM), createTimetableItem(ADMIN_TOKEN, NEW_ITEM)]);
+        const [a, b] = ids.map((r) => (r.ok ? r.data.id : ''));
+        expect(a).not.toBe(b);
+        expect(db.table('timetable').size).toBe(5);
+    });
+
+    it('trims text, drops empty optional fields and keeps a presenter', async () => {
+        const result = await createTimetableItem(ADMIN_TOKEN, { ...NEW_ITEM, kind: 'session', title: '  ', description: ' ', speakerName: ' Ada Lovelace ' });
+        if (!result.ok) throw new Error(result.error);
+        expect(db.read('timetable', result.data.id)).toEqual({
+            kind: 'session',
+            track: 'talks',
+            startTime: NEW_ITEM.startTime,
+            endTime: NEW_ITEM.endTime,
+            isPublishable: false,
+            speakerName: 'Ada Lovelace',
+        });
+    });
+
+    it('stays hidden from the public even for a live speaker, until switched on', async () => {
+        const result = await createTimetableItem(ADMIN_TOKEN, { ...NEW_ITEM, kind: 'session', title: undefined, speakerName: 'Ada Lovelace', startTime: '2026-12-05T17:00:00+01:00', endTime: '2026-12-05T17:30:00+01:00' });
+        if (!result.ok) throw new Error(result.error);
+        expect(result.data.timetable.items.find((i) => i.id === result.data.id)).toMatchObject({ outcome: 'tba', presenter: 'live' });
+    });
+
+    it('flags an overlap instead of refusing it', async () => {
+        const result = await createTimetableItem(ADMIN_TOKEN, { ...NEW_ITEM, startTime: '2026-12-05T10:30:00+01:00', endTime: '2026-12-05T10:50:00+01:00' });
+        if (!result.ok) throw new Error(result.error);
+        expect(result.data.timetable.items.find((i) => i.id === result.data.id)?.overlaps).toContain('ses-000000000001');
+    });
+
+    it('refuses an invalid item with a readable message and writes nothing', async () => {
+        const before = db.writes.length;
+        const bad = async (input: unknown) => createTimetableItem(ADMIN_TOKEN, input as never);
+        expect(await bad({ ...NEW_ITEM, endTime: NEW_ITEM.startTime })).toEqual({ ok: false, error: 'End time must be after start time.' });
+        expect(await bad({ ...NEW_ITEM, title: undefined })).toEqual({ ok: false, error: 'Needs a title or a speakerName.' });
+        expect(await bad({ ...NEW_ITEM, startTime: '2026-12-05 16:00' })).toMatchObject({ ok: false });
+        expect(await bad({ ...NEW_ITEM, kind: 'party' })).toEqual({ ok: false, error: 'Choose a type.' });
+        expect(await bad({ ...NEW_ITEM, track: 'rooftop' })).toEqual({ ok: false, error: 'Choose a stage.' });
+        expect(await bad({ ...NEW_ITEM, startTime: 5 })).toEqual({ ok: false, error: 'Start time must be a time.' });
+        expect(await bad({ ...NEW_ITEM, title: 'x'.repeat(201) })).toEqual({ ok: false, error: 'Title is too long (max 200 characters).' });
+        expect(await bad({ ...NEW_ITEM, description: 7 })).toEqual({ ok: false, error: 'Description must be text.' });
+        for (const input of [null, 'x', ['a']]) expect(await bad(input)).toEqual({ ok: false, error: 'Invalid item.' });
+        expect(db.writes.length).toBe(before);
+        expect(updateTag).not.toHaveBeenCalled();
+    });
+
+    it('refuses to publish on creation or to choose an id or order, so a forged request cannot', async () => {
+        for (const extra of [{ isPublishable: true }, { id: 'ses-aaaaaaaaaaaa' }, { order: 1 }]) {
+            const result = await createTimetableItem(ADMIN_TOKEN, { ...NEW_ITEM, ...extra } as never);
+            expect(result).toEqual({ ok: false, error: `Cannot set "${Object.keys(extra)[0]}".` });
+        }
+        expect(db.writes).toEqual([]);
+    });
+});
+
+describe('deleteTimetableItem', () => {
+    beforeEach(seedBasics);
+
+    it('removes the item, expires the cache, rebuilds /agenda and returns the list without it', async () => {
+        const result = await deleteTimetableItem(ADMIN_TOKEN, 'ses-000000000002');
+        expect(data(result).items.map((i) => i.id)).toEqual(['ses-000000000001', 'ses-000000000004']);
+        expect(db.read('timetable', 'ses-000000000002')).toBeUndefined();
+        expect(db.read('timetable', 'ses-000000000001')).toBeDefined();
+        expect(updateTag).toHaveBeenCalledWith('timetable');
+        expect(revalidatePath).toHaveBeenCalledWith('/agenda');
+    });
+
+    it('also removes a malformed document, so it can be cleaned up from the admin', async () => {
+        db.seed('timetable', { broken: { kind: 'session' } });
+        expect(data(await listTimetable(ADMIN_TOKEN)).invalid.map((i) => i.id)).toEqual(['broken']);
+        expect(data(await deleteTimetableItem(ADMIN_TOKEN, 'broken')).invalid).toEqual([]);
+        expect(db.read('timetable', 'broken')).toBeUndefined();
+    });
+
+    it('refuses an unknown item and ids that are not plain document ids, and writes nothing', async () => {
+        expect(await deleteTimetableItem(ADMIN_TOKEN, 'nope')).toEqual({ ok: false, error: 'Item not found.' });
+        for (const id of ['a/b', '../x', 'UPPER', '', 'with space', undefined as never]) {
+            expect(await deleteTimetableItem(ADMIN_TOKEN, id)).toEqual({ ok: false, error: 'Invalid item.' });
+        }
+        expect(db.writes).toEqual([]);
+        expect(updateTag).not.toHaveBeenCalled();
+    });
+
+    it('a deleted item is gone from the public agenda and the sessions API', async () => {
+        const { getPublicTimetable } = await import('@/lib/timetable');
+        const { getPublishedSession } = await import('@/lib/sessions');
+        vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/key.json');
+        db.seed('timetable', { 'ses-000000000001': { ...doc(), order: 1 } });
+        expect((await getPublishedSession('ses-000000000001', NOW))?.id).toBe('ses-000000000001');
+
+        await deleteTimetableItem(ADMIN_TOKEN, 'ses-000000000001');
+
+        expect(await getPublishedSession('ses-000000000001', NOW)).toBeUndefined();
+        expect(JSON.stringify(await getPublicTimetable(NOW))).not.toContain('Analytical Engine');
     });
 });
 

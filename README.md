@@ -65,7 +65,7 @@ Nothing about a speaker is public until the organizers allow it. A speaker is vi
 Organizers manage speakers and the agenda at `/admin` (not linked from the navbar). They sign in with Google; every action is checked on the server (ID token, including revocation, and the `ADMIN_EMAILS` allowlist) before anything is written.
 
 - **Speakers**: create and edit, photo upload (resized in the browser), and one Visibility dialog (hidden / visible now / reveal on a date, plus featured on the landing page).
-- **Agenda**: publish switch, stage, times, title, description and presenter per item, and the names of the three columns. Overlaps are flagged, not rejected.
+- **Agenda**: publish switch, stage, times, title, description and presenter per item, and the names of the three columns. Overlaps are flagged, not rejected. Items can be added (they start hidden), filtered by stage and deleted after a confirmation.
 
 ## 🔌 Public API
 

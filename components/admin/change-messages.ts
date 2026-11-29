@@ -105,4 +105,22 @@ export function itemChangeNotice(before: AdminTimetableItem | undefined, after: 
     return { tone, text: parts.join(' ') };
 }
 
+/** An agenda item was created. It always starts hidden. */
+export function itemCreatedNotice(item: AdminTimetableItem): Notice {
+    const label = item.title || item.speakerName || 'The item';
+    const text = `${label} was added. It is hidden until you switch Published on.`;
+    return item.overlaps.length > 0
+        ? { tone: 'warning', text: `${text} It overlaps ${item.overlaps.length} other ${plural(item.overlaps.length, 'item', 'items')} in the same column.` }
+        : { tone: 'success', text };
+}
+
+/** An agenda item was deleted (`item` is how it looked before). */
+export function itemDeletedNotice(item: Pick<AdminTimetableItem, 'title' | 'speakerName' | 'outcome'> | undefined): Notice {
+    const label = item?.title || item?.speakerName || 'The item';
+    return {
+        tone: 'success',
+        text: item && item.outcome !== 'omitted' ? `${label} was deleted. It is gone from /agenda and the sessions API.` : `${label} was deleted.`,
+    };
+}
+
 export const STAGE_NAMES_NOTICE: Notice = { tone: 'success', text: 'Stage names saved. /agenda uses them straight away.' };

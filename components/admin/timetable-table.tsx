@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 
-import type { AdminTimetableItem, TimetableAdminData, TimetablePatch } from '@/app/admin/timetable-actions';
+import type { AdminTimetableItem, NewTimetableItem, TimetableAdminData, TimetablePatch } from '@/app/admin/timetable-actions';
 import { RefreshButton } from '@/components/admin/refresh-button';
 import { StageNamesForm } from '@/components/admin/stage-names-form';
-import { TimetableItemDialog } from '@/components/admin/timetable-item-dialog';
+import { TimetableItemDialog, type ItemDialogTarget } from '@/components/admin/timetable-item-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import type { StageNames } from '@/lib/timetable-constants';
+import type { Track } from '@/lib/timetable';
+import { STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
 import { cn } from '@/lib/utils';
 import { formatZagrebClock } from '@/lib/zagreb-time';
 
@@ -45,13 +46,18 @@ type Props = {
     onUpdate: (id: string, patch: TimetablePatch) => Promise<string | null>;
     /** Renames the columns. Resolves to an error message, or null when saved. */
     onUpdateStages: (names: StageNames) => Promise<string | null>;
+    /** Creates an item (always hidden at first). Resolves to an error message, or null when created. */
+    onCreate: (input: NewTimetableItem) => Promise<string | null>;
+    /** Permanently deletes an item (also a malformed one). Resolves to an error message, or null when deleted. */
+    onDelete: (id: string) => Promise<string | null>;
     onRefresh: () => Promise<boolean>;
 };
 
-export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onRefresh }: Props) {
+export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onCreate, onDelete, onRefresh }: Props) {
     const [busyId, setBusyId] = useState<string | null>(null);
     const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
-    const [editing, setEditing] = useState<AdminTimetableItem | null>(null);
+    const [dialog, setDialog] = useState<ItemDialogTarget>(null);
+    const [stageFilter, setStageFilter] = useState<Track | 'every'>('every');
 
     const change = async (id: string, patch: TimetablePatch) => {
         setBusyId(id);
@@ -73,15 +79,73 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onRef
         void change(item.id, { isPublishable: checked });
     };
 
+    const create = async (input: NewTimetableItem) => {
+        const message = await onCreate(input);
+        // Do not hide the new item behind a filter for another stage.
+        if (!message && stageFilter !== 'every' && stageFilter !== input.track) setStageFilter('every');
+        return message;
+    };
+
+    const remove = async (id: string, label: string, warning: string) => {
+        if (!window.confirm(`Delete "${label}" for good? ${warning}`)) return;
+        setBusyId(id);
+        setRowError(null);
+        const message = await onDelete(id);
+        if (message) setRowError({ id, message });
+        setBusyId(null);
+    };
+
+    const removeItem = (item: AdminTimetableItem, label: string) =>
+        remove(
+            item.id,
+            label,
+            item.outcome === 'omitted'
+                ? 'This cannot be undone.'
+                : 'It disappears from /agenda and the sessions API, and this cannot be undone. To only hide it, switch Published off instead.'
+        );
+
+    const count = (track: Track) => data.items.filter((item) => item.track === track).length;
+    const filters: { value: Track | 'every'; label: string; count: number }[] = [
+        { value: 'every', label: 'All', count: data.items.length },
+        ...STAGE_TRACKS.map((track) => ({ value: track, label: data.stageNames[track], count: count(track) })),
+        ...(count('all') > 0 ? [{ value: 'all' as const, label: 'Full width', count: count('all') }] : []),
+    ];
+    const visibleItems = stageFilter === 'every' ? data.items : data.items.filter((item) => item.track === stageFilter);
+
     const overlapCount = data.items.filter((item) => item.overlaps.length > 0).length;
 
     return (
         <div>
             <div className='mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground'>
                 <p>
-                    {data.items.length} items. Changes show on /agenda straight away. Times are Croatian time.
+                    {visibleItems.length === data.items.length ? `${data.items.length} items` : `${visibleItems.length} of ${data.items.length} items`}. Changes show on /agenda
+                    straight away. Times are Croatian time.
                 </p>
-                <RefreshButton onRefresh={onRefresh} />
+                <div className='flex items-center gap-2'>
+                    <Button size='sm' onClick={() => setDialog({ mode: 'create' })}>
+                        Add item
+                    </Button>
+                    <RefreshButton onRefresh={onRefresh} />
+                </div>
+            </div>
+
+            <div role='group' aria-label='Filter by stage' className='mb-3 flex flex-wrap gap-2'>
+                {filters.map((filter) => {
+                    const active = stageFilter === filter.value;
+                    return (
+                        <Button
+                            key={filter.value}
+                            type='button'
+                            size='sm'
+                            variant={active ? 'default' : 'outline'}
+                            aria-pressed={active}
+                            onClick={() => setStageFilter(filter.value)}
+                        >
+                            {filter.label}
+                            <span className={cn('ml-1.5 tabular-nums', active ? 'opacity-80' : 'text-muted-foreground')}>{filter.count}</span>
+                        </Button>
+                    );
+                })}
             </div>
 
             <StageNamesForm names={data.stageNames} onSave={onUpdateStages} />
@@ -94,11 +158,20 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onRef
                     <ul className='mt-1 list-disc pl-5 text-muted-foreground'>
                         {data.invalid.map((entry) => (
                             <li key={entry.id}>
-                                <span className='font-mono'>{entry.id}</span>: {entry.problems.join('; ')}
+                                <span className='font-mono'>{entry.id}</span>: {entry.problems.join('; ')}{' '}
+                                <button
+                                    type='button'
+                                    className='font-medium text-destructive underline underline-offset-2 disabled:opacity-50'
+                                    disabled={busyId === entry.id}
+                                    onClick={() => void remove(entry.id, entry.id, 'It is already ignored by the site. This cannot be undone.')}
+                                >
+                                    Delete
+                                </button>
+                                {rowError?.id === entry.id && <span className='ml-2 text-destructive'>{rowError.message}</span>}
                             </li>
                         ))}
                     </ul>
-                    <p className='mt-1 text-muted-foreground'>Fix them in the Firebase console, Firestore, timetable.</p>
+                    <p className='mt-1 text-muted-foreground'>Delete them here, or fix them in the Firebase console, Firestore, timetable.</p>
                 </div>
             )}
 
@@ -118,12 +191,12 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onRef
                             <th scope='col' className='px-4 py-3'>On /agenda</th>
                             <th scope='col' className='px-4 py-3'>Published</th>
                             <th scope='col' className='px-4 py-3'>
-                                <span className='sr-only'>Edit</span>
+                                <span className='sr-only'>Edit or delete</span>
                             </th>
                         </tr>
                     </thead>
                     <tbody>
-                        {data.items.map((item) => {
+                        {visibleItems.map((item) => {
                             const busy = busyId === item.id;
                             const state = publicState(item);
                             const label = item.title || item.speakerName || item.id;
@@ -160,19 +233,36 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onRef
                                             onCheckedChange={(checked) => publish(item, checked)}
                                         />
                                     </td>
-                                    <td className='px-4 py-3 text-right'>
-                                        <Button variant='outline' size='sm' disabled={busy} onClick={() => setEditing(item)}>
+                                    <td className='whitespace-nowrap px-4 py-3 text-right'>
+                                        <Button variant='outline' size='sm' disabled={busy} onClick={() => setDialog({ mode: 'edit', item })}>
                                             Edit
+                                        </Button>{' '}
+                                        <Button
+                                            variant='outline'
+                                            size='sm'
+                                            className='text-destructive hover:text-destructive'
+                                            aria-label={`Delete: ${label}`}
+                                            disabled={busy}
+                                            onClick={() => void removeItem(item, label)}
+                                        >
+                                            Delete
                                         </Button>
                                     </td>
                                 </tr>
                             );
                         })}
+                        {visibleItems.length === 0 && (
+                            <tr>
+                                <td colSpan={5} className='px-4 py-8 text-center text-muted-foreground'>
+                                    No items on this stage yet.
+                                </td>
+                            </tr>
+                        )}
                     </tbody>
                 </table>
             </div>
 
-            <TimetableItemDialog item={editing} stageNames={data.stageNames} speakers={speakers} onClose={() => setEditing(null)} onSave={change} />
+            <TimetableItemDialog target={dialog} stageNames={data.stageNames} speakers={speakers} onClose={() => setDialog(null)} onSave={change} onCreate={create} />
         </div>
     );
 }

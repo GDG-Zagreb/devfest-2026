@@ -5,9 +5,11 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 import { AdminError, guard, type ActionResult } from '@/lib/admin-auth';
 import { getDb } from '@/lib/firebase-admin';
+import { newSessionId } from '@/lib/ids';
 import { MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
 import { buildSpeakerData, isLive } from '@/lib/speakers';
 import {
+    ITEM_KINDS,
     itemOutcome,
     parseStageNames,
     speakerLookup,
@@ -60,6 +62,18 @@ export type TimetablePatch = {
     title?: string | null;
     description?: string | null;
     speakerName?: string | null;
+};
+
+/** What the admin sends to create an item. It always starts hidden, so nothing is public before it is switched on. */
+export type NewTimetableItem = {
+    kind: ItemKind;
+    track: Track;
+    /** ISO 8601 with offset. */
+    startTime: string;
+    endTime: string;
+    title?: string;
+    description?: string;
+    speakerName?: string;
 };
 
 const TRACK_RANK: Record<string, number> = { all: 0, talks: 1, workshops: 2, builders: 3 };
@@ -218,6 +232,77 @@ export async function updateTimetableItem(
         await ref.update(update);
 
         // Expire the cached Firestore read right away, then rebuild the page.
+        updateTag(TIMETABLE_CACHE_TAG);
+        revalidatePath('/agenda');
+
+        return loadAdminData();
+    });
+}
+
+/**
+ * Creates an agenda item under a new opaque id (`ses-…`, see lib/ids.ts), which is its public session id for good.
+ * It starts unpublished (embargo: nothing is public until an organizer switches it on); `isPublishable`, `id` and
+ * every other field are refused, so a forged request cannot publish or choose an id. The record must be valid
+ * (end after start, a title or a presenter) or nothing is written. Overlaps are allowed and flagged in the list.
+ */
+export async function createTimetableItem(idToken: string, input: NewTimetableItem): Promise<ActionResult<{ id: string; timetable: TimetableAdminData }>> {
+    return guard(idToken, async () => {
+        if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new AdminError('Invalid item.');
+
+        const allowed = ['kind', 'track', 'startTime', 'endTime', 'title', 'description', 'speakerName'];
+        const unknownKey = Object.keys(input).find((key) => !allowed.includes(key));
+        if (unknownKey) throw new AdminError(`Cannot set "${unknownKey}".`);
+
+        if (typeof input.kind !== 'string' || !(ITEM_KINDS as readonly string[]).includes(input.kind)) throw new AdminError('Choose a type.');
+        if (typeof input.track !== 'string' || !['all', ...STAGE_TRACKS].includes(input.track)) throw new AdminError('Choose a stage.');
+        for (const key of ['startTime', 'endTime'] as const) {
+            if (typeof input[key] !== 'string') throw new AdminError(`${key === 'startTime' ? 'Start' : 'End'} time must be a time.`);
+        }
+
+        const title = optionalText(input.title, 'Title', MAX_TITLE);
+        const description = optionalText(input.description, 'Description', MAX_DESCRIPTION);
+        const speakerName = optionalText(input.speakerName, 'Presenter', MAX_SPEAKER_NAME);
+
+        const record: Record<string, unknown> = {
+            kind: input.kind,
+            track: input.track,
+            startTime: input.startTime,
+            endTime: input.endTime,
+            isPublishable: false,
+        };
+        if (title) record.title = title;
+        if (description) record.description = description;
+        if (speakerName) record.speakerName = speakerName;
+
+        const problems = validateTimetableRecord(record);
+        if (problems.length > 0) throw new AdminError(friendly(problems[0]));
+
+        const id = newSessionId();
+        await getDb().collection('timetable').doc(id).create(record);
+
+        // Nothing public changes (it starts hidden), but keep the cache and page in step with the collection anyway.
+        updateTag(TIMETABLE_CACHE_TAG);
+        revalidatePath('/agenda');
+
+        return { id, timetable: await loadAdminData() };
+    });
+}
+
+/**
+ * Permanently removes one agenda item, whether or not the site can read it (this is also how a malformed document
+ * listed under "ignored by the site" is cleaned up). The item's id is a public session id, so the Sessions API stops
+ * returning it and never reuses it. If someone may have rated the session, switching it off is the safer choice.
+ */
+export async function deleteTimetableItem(idToken: string, id: string): Promise<ActionResult<TimetableAdminData>> {
+    return guard(idToken, async () => {
+        if (typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id)) throw new AdminError('Invalid item.');
+
+        const ref = getDb().collection('timetable').doc(id);
+        const existing = await ref.get();
+        if (!existing.exists) throw new AdminError('Item not found.');
+
+        await ref.delete();
+
         updateTag(TIMETABLE_CACHE_TAG);
         revalidatePath('/agenda');
 

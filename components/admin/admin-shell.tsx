@@ -15,13 +15,16 @@ import {
     type SpeakerPatch,
 } from '@/app/admin/actions';
 import {
+    createTimetableItem,
+    deleteTimetableItem,
     listTimetable,
     updateStageNames,
     updateTimetableItem,
+    type NewTimetableItem,
     type TimetableAdminData,
     type TimetablePatch,
 } from '@/app/admin/timetable-actions';
-import { itemChangeNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
+import { itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
 import { ToastRegion, useToasts } from '@/components/admin/toasts';
 import { Button } from '@/components/ui/button';
 import { getFirebaseAuth } from '@/lib/firebase-client';
@@ -41,6 +44,8 @@ export type AdminContextValue = {
     loadPhoto: (id: string) => Promise<string | null>;
     updateItem: (id: string, patch: TimetablePatch) => Promise<string | null>;
     updateStages: (names: StageNames) => Promise<string | null>;
+    createItem: (input: NewTimetableItem) => Promise<string | null>;
+    deleteItem: (id: string) => Promise<string | null>;
 };
 
 const AdminContext = createContext<AdminContextValue | null>(null);
@@ -156,6 +161,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
         return null;
     };
 
+    const createItem = async (input: NewTimetableItem): Promise<string | null> => {
+        if (!user) return 'Not signed in.';
+        const result = await createTimetableItem(await user.getIdToken(), input);
+        if (!result.ok) return result.error;
+        setTimetable(result.data.timetable);
+        const created = result.data.timetable.items.find((item) => item.id === result.data.id);
+        if (created) notify(itemCreatedNotice(created));
+        return null;
+    };
+
+    const deleteItem = async (id: string): Promise<string | null> => {
+        if (!user) return 'Not signed in.';
+        const result = await deleteTimetableItem(await user.getIdToken(), id);
+        if (!result.ok) return result.error;
+        setTimetable(result.data);
+        notify(itemDeletedNotice(timetable?.items.find((item) => item.id === id)));
+        return null;
+    };
+
     const updateStages = async (names: StageNames): Promise<string | null> => {
         if (!user) return 'Not signed in.';
         const result = await updateStageNames(await user.getIdToken(), names);
@@ -194,7 +218,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     const ready = speakers && timetable && !denied;
 
     const value: AdminContextValue | null = ready
-        ? { speakers, timetable, refresh: load, updateSpeakerFlags: update, saveSpeakerDetails: save, loadPhoto, updateItem, updateStages }
+        ? { speakers, timetable, refresh: load, updateSpeakerFlags: update, saveSpeakerDetails: save, loadPhoto, updateItem, updateStages, createItem, deleteItem }
         : null;
 
     return (

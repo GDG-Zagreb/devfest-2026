@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AdminSpeaker } from '@/app/admin/actions';
 import type { AdminTimetableItem } from '@/app/admin/timetable-actions';
-import { itemChangeNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
+import { itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
 
 const ada = (overrides: Partial<AdminSpeaker> = {}): AdminSpeaker => ({
     id: 'ada',
@@ -111,5 +111,24 @@ describe('itemChangeNotice', () => {
 describe('stage names', () => {
     it('has a confirmation', () => {
         expect(STAGE_NAMES_NOTICE.tone).toBe('success');
+    });
+});
+
+describe('itemDeletedNotice', () => {
+    it('says a visible item is gone from /agenda and the API, and keeps it short for one visitors never saw', () => {
+        expect(itemDeletedNotice({ title: 'Opening', speakerName: undefined, outcome: 'shown' }).text).toBe(
+            'Opening was deleted. It is gone from /agenda and the sessions API.'
+        );
+        expect(itemDeletedNotice({ title: undefined, speakerName: 'Ada', outcome: 'omitted' })).toEqual({ tone: 'success', text: 'Ada was deleted.' });
+        expect(itemDeletedNotice(undefined).text).toBe('The item was deleted.');
+    });
+});
+
+describe('itemCreatedNotice', () => {
+    it('says the new item starts hidden, and warns when it overlaps another one', () => {
+        expect(itemCreatedNotice(item())).toEqual({ tone: 'success', text: 'Opening talk was added. It is hidden until you switch Published on.' });
+        const clash = itemCreatedNotice(item({ overlaps: ['a'] }));
+        expect(clash.tone).toBe('warning');
+        expect(clash.text).toMatch(/overlaps 1 other item in the same column/);
     });
 });

@@ -33,16 +33,19 @@ const TRACK_STYLE: Record<Exclude<Track, 'all'>, { card: string; pill: string; h
         header: 'text-accent-green',
     },
     builders: {
-        card: 'border-accent-yellow/30 bg-accent-yellow/5',
-        pill: 'bg-accent-yellow/10 border-accent-yellow/20 text-accent-yellow',
-        header: 'text-accent-yellow',
+        // The yellow itself is too light for text on the light theme, so text uses its own token; the card tint is
+        // stronger than the other columns' because a pale yellow barely shows against the page.
+        card: 'border-accent-yellow/60 bg-accent-yellow/15 dark:border-accent-yellow/40 dark:bg-accent-yellow/10',
+        pill: 'bg-accent-yellow/15 border-accent-yellow/40 text-accent-yellow-text',
+        header: 'text-accent-yellow-text',
     },
 };
 
 function cardClass(item: PublicTimetableItem) {
     if (item.tba) return 'border-dashed border-border bg-muted/30 text-muted-foreground';
     if (item.kind === 'break') return 'border-transparent bg-muted/60 text-muted-foreground';
-    if (item.track === 'all' || item.kind === 'general') return 'border-border bg-background';
+    // Only full-width items are neutral. A general item inside a stage column (e.g. a builders task) takes that stage's colors.
+    if (item.track === 'all') return 'border-border bg-background';
     return TRACK_STYLE[item.track].card;
 }
 
