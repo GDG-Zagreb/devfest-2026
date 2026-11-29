@@ -81,6 +81,27 @@ describe('parseRichText: long unstructured text', () => {
     });
 });
 
+describe('parseRichText: sentence splitting details', () => {
+    const LONG = (tail: string) => `${'A sentence that goes on for a while to be long. '.repeat(8)}${tail}`;
+
+    it('an ordinary sentence ending in "no." is still a sentence end (abbreviations are case sensitive)', () => {
+        const first = `${'word '.repeat(70)}so the answer is no.`;
+        const second = `Next ${'word '.repeat(70)}ends here.`;
+        const blocks = parseRichText(`${first} ${second}`);
+        expect(blocks).toEqual([paragraph(first), paragraph(second)]);
+    });
+
+    it('but "No." with a capital stays glued to what follows, like "Dr." or "e.g."', () => {
+        const blocks = parseRichText(`${'word '.repeat(70)}see No. 5 for details and more ${'word '.repeat(70)}ends here.`);
+        expect(blocks).toHaveLength(1);
+    });
+
+    it('the component file has no regex lookbehind: Safari before 16.4 cannot parse one, which breaks the whole page', async () => {
+        const { readFileSync } = await import('node:fs');
+        expect(readFileSync('components/rich-text.tsx', 'utf8')).not.toContain('(?<');
+    });
+});
+
 describe('RichText rendering', () => {
     const html = (text: string) => renderToStaticMarkup(createElement(RichText, { text }));
 

@@ -24,7 +24,7 @@ export function speaker(overrides: Partial<SpeakerRecord> = {}): SpeakerRecord {
 
 export function item(overrides: Partial<TimetableRecord> = {}): TimetableRecord {
     return {
-        id: '1015-talks',
+        id: 'ses-000000000001',
         track: 'talks',
         kind: 'session',
         startTime: '2026-12-05T10:15:00+01:00',

@@ -34,7 +34,10 @@ export async function requireAdmin(idToken: unknown): Promise<string> {
 
     let decoded;
     try {
-        decoded = await (await getAdminAuth()).verifyIdToken(idToken);
+        // `true` also asks Firebase whether the account's sessions were revoked or the account disabled, so removing an
+        // organizer's access (revoking their tokens, or disabling them) takes effect at once, not when the token expires
+        // (up to an hour). It costs one extra Firebase lookup per action.
+        decoded = await (await getAdminAuth()).verifyIdToken(idToken, true);
     } catch (error) {
         const code = (error as { code?: unknown } | null)?.code;
         if (typeof code === 'string' && BAD_TOKEN_CODES.has(code)) throw new AdminError('Your session expired. Sign in again.');

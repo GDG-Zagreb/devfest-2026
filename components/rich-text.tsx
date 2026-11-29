@@ -24,10 +24,21 @@ const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
 const WALL_OF_TEXT = 380;
 const TARGET_PARAGRAPH = 320;
 const MIN_PARAGRAPH = 160;
-const ABBREVIATION = /(?:\be\.g|\bi\.e|\bDr|\bMr|\bMs|\bMrs|\bProf|\bvs|\betc|\bInc|\bLtd|\bNo)\.$/i;
+// Case sensitive on purpose: with the `i` flag an ordinary sentence ending in "no." would count as an abbreviation.
+const ABBREVIATION = /(?:\b[Ee]\.g|\b[Ii]\.e|\bDr|\bMr|\bMs|\bMrs|\bProf|\b[Vv]s|\b[Ee]tc|\bInc|\bLtd|\bNo)\.$/;
+// A sentence ends at . ! or ? (plus an optional closing quote or bracket) followed by whitespace and a capital or digit.
+// No lookbehind: Safari before 16.4 fails to parse a regex that has one, which would break every page using this file.
+const SENTENCE_END = /[.!?]["”')\]]?\s+(?=["“‘(]?[A-Z0-9])/g;
 
 function splitSentences(text: string): string[] {
-    const pieces = text.split(/(?<=[.!?]["”')\]]?)\s+(?=["“‘(]?[A-Z0-9])/);
+    const pieces: string[] = [];
+    let start = 0;
+    SENTENCE_END.lastIndex = 0;
+    for (let match = SENTENCE_END.exec(text); match; match = SENTENCE_END.exec(text)) {
+        pieces.push(text.slice(start, match.index + match[0].trimEnd().length));
+        start = match.index + match[0].length;
+    }
+    pieces.push(text.slice(start));
     const sentences: string[] = [];
     for (const piece of pieces) {
         const previous = sentences[sentences.length - 1];

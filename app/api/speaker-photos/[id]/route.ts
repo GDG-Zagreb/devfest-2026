@@ -23,8 +23,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const data = doc.data();
     if (!data) return notFound();
 
-    // The ?v= timestamp changes with every upload, so the URL can be cached for a while. An hour keeps the
-    // window short if a speaker is unpublished after their photo was cached.
+    // A photo keeps its id when it is replaced; the ?v= timestamp in the speaker's imgSrc is what changes, so the
+    // CDN and browsers must keep the query string in their cache key (they do by default). A client that strips ?v=
+    // may see the old photo for up to an hour. The same hour bounds how long a photo stays cached after its speaker
+    // is unpublished.
     return new Response(new Uint8Array(data.data), {
         headers: {
             'Content-Type': String(data.contentType),

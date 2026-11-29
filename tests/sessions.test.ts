@@ -9,7 +9,7 @@ import { buildPublishedSessions, getEvent, getPublishedSession, getPublishedSess
 import { DEFAULT_STAGE_NAMES } from '@/lib/timetable-constants';
 import type { TimetableRecord } from '@/lib/timetable';
 
-const record = (overrides: Partial<TimetableRecord> = {}): TimetableRecord => ({ ...itemDoc(overrides), id: overrides.id ?? '1015-talks' });
+const record = (overrides: Partial<TimetableRecord> = {}): TimetableRecord => ({ ...itemDoc(overrides), id: overrides.id ?? 'ses-000000000001' });
 const build = (records: TimetableRecord[], speakers = speakerData([speaker()]), now = NOW) =>
     buildPublishedSessions(records, speakers, DEFAULT_STAGE_NAMES, now);
 
@@ -17,7 +17,7 @@ describe('buildPublishedSessions: what appears', () => {
     it('turns a published session item into the public shape, with the speaker details', () => {
         const [session] = build([record()]);
         expect(session).toEqual({
-            id: '1015-talks',
+            id: 'ses-000000000001',
             type: 'talk',
             title: 'Notes on the Analytical Engine',
             description: 'A talk about programs.',
@@ -134,9 +134,9 @@ describe('the public functions read Firestore', () => {
 
     const seedBasics = () => {
         db.seed('timetable', {
-            '1015-talks': { ...itemDoc(), order: 1 },
-            '1015-workshops': { ...itemDoc({ track: 'workshops', speakerName: 'Grace Hopper' }), order: 2 },
-            '1115-talks': { ...itemDoc({ kind: 'break', speakerName: undefined, title: 'Coffee' }), order: 3 },
+            'ses-000000000001': { ...itemDoc(), order: 1 },
+            'ses-000000000002': { ...itemDoc({ track: 'workshops', speakerName: 'Grace Hopper' }), order: 2 },
+            'ses-000000000003': { ...itemDoc({ kind: 'break', speakerName: undefined, title: 'Coffee' }), order: 3 },
         });
         db.seed('speakers', {
             ada: { ...speaker(), order: 0 },
@@ -148,24 +148,24 @@ describe('the public functions read Firestore', () => {
     it('lists published sessions with the stage names from settings, and filters by type', async () => {
         seedBasics();
         expect((await getPublishedSessions(undefined, NOW)).map((s) => [s.id, s.type, s.room])).toEqual([
-            ['1015-talks', 'talk', 'Talks'],
-            ['1015-workshops', 'workshop', 'Lab'],
+            ['ses-000000000001', 'talk', 'Talks'],
+            ['ses-000000000002', 'workshop', 'Lab'],
         ]);
-        expect((await getPublishedSessions('workshop', NOW)).map((s) => s.id)).toEqual(['1015-workshops']);
+        expect((await getPublishedSessions('workshop', NOW)).map((s) => s.id)).toEqual(['ses-000000000002']);
         expect(await getPublishedSessions('pitch', NOW)).toEqual([]);
     });
 
     it('follows /admin changes: unpublishing a speaker removes the session, and its direct lookup is gone too', async () => {
         seedBasics();
-        expect((await getPublishedSession('1015-talks', NOW))?.id).toBe('1015-talks');
+        expect((await getPublishedSession('ses-000000000001', NOW))?.id).toBe('ses-000000000001');
         db.seed('speakers', { ada: { ...speaker({ isPublishable: false }), order: 0 } });
-        expect(await getPublishedSession('1015-talks', NOW)).toBeUndefined();
+        expect(await getPublishedSession('ses-000000000001', NOW)).toBeUndefined();
     });
 
     it('unknown ids and non-session items are undefined', async () => {
         seedBasics();
         expect(await getPublishedSession('nope', NOW)).toBeUndefined();
-        expect(await getPublishedSession('1115-talks', NOW)).toBeUndefined();
+        expect(await getPublishedSession('ses-000000000003', NOW)).toBeUndefined();
     });
 
     it('returns an empty list, never an error, when Firestore fails', async () => {
@@ -174,7 +174,7 @@ describe('the public functions read Firestore', () => {
             throw new Error('UNAVAILABLE');
         });
         await expect(getPublishedSessions(undefined, NOW)).resolves.toEqual([]);
-        await expect(getPublishedSession('1015-talks', NOW)).resolves.toBeUndefined();
+        await expect(getPublishedSession('ses-000000000001', NOW)).resolves.toBeUndefined();
     });
 
     it('does not break when a speaker document is malformed or sessions name nobody known', async () => {

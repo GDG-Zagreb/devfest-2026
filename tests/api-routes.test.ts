@@ -19,8 +19,8 @@ beforeEach(() => {
     vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/key.json');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     db.seed('timetable', {
-        '1015-talks': { ...itemDoc(), order: 1 },
-        '1015-workshops': { ...itemDoc({ track: 'workshops', speakerName: 'Grace Hopper' }), order: 2 },
+        'ses-000000000001': { ...itemDoc(), order: 1 },
+        'ses-000000000002': { ...itemDoc({ track: 'workshops', speakerName: 'Grace Hopper' }), order: 2 },
     });
     db.seed('speakers', {
         ada: { ...speaker(), order: 0 },
@@ -36,7 +36,7 @@ describe('GET /api/sessions', () => {
         expect(response.status).toBe(200);
         expect(body.event).toEqual({ name: 'GDG DevFest Croatia 2026', date: '2026-12-05', timezone: 'Europe/Zagreb' });
         // Grace is embargoed, so her workshop is not in the list.
-        expect(body.sessions.map((s: { id: string }) => s.id)).toEqual(['1015-talks']);
+        expect(body.sessions.map((s: { id: string }) => s.id)).toEqual(['ses-000000000001']);
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
         expect(response.headers.get('Cache-Control')).toContain('s-maxage=60');
     });
@@ -73,16 +73,16 @@ describe('GET /api/sessions', () => {
 
 describe('GET /api/sessions/{id}', () => {
     it('returns the session itself without the event wrapper', async () => {
-        const response = await getSession(request('/api/sessions/1015-talks'), context('1015-talks'));
+        const response = await getSession(request('/api/sessions/ses-000000000001'), context('ses-000000000001'));
         expect(response.status).toBe(200);
         const body = await response.json();
-        expect(body).toMatchObject({ id: '1015-talks', type: 'talk', room: 'Talks' });
+        expect(body).toMatchObject({ id: 'ses-000000000001', type: 'talk', room: 'Talks' });
         expect(body).not.toHaveProperty('event');
     });
 
     it('answers the same 404 for an unknown id and for an embargoed session', async () => {
         const unknown = await getSession(request('/api/sessions/nope'), context('nope'));
-        const embargoed = await getSession(request('/api/sessions/1015-workshops'), context('1015-workshops'));
+        const embargoed = await getSession(request('/api/sessions/ses-000000000002'), context('ses-000000000002'));
         expect(unknown.status).toBe(404);
         expect(embargoed.status).toBe(404);
         expect(await embargoed.json()).toEqual(await unknown.json());

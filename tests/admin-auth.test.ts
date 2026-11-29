@@ -64,6 +64,18 @@ describe('requireAdmin', () => {
         expect(log).toHaveBeenCalledOnce();
     });
 
+    it('asks Firebase to check revocation, so removing an organizer takes effect at once, not when their token expires', async () => {
+        await requireAdmin(ADMIN_TOKEN);
+        expect(verifyIdToken).toHaveBeenCalledWith(ADMIN_TOKEN, true);
+    });
+
+    it.each(['auth/id-token-revoked', 'auth/user-disabled'])('a %s token is refused as an expired session, without logging a server error', async (code) => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        verifyIdToken.mockRejectedValueOnce(Object.assign(new Error(code), { code }));
+        await expect(requireAdmin(ADMIN_TOKEN)).rejects.toThrow('Your session expired. Sign in again.');
+        expect(log).not.toHaveBeenCalled();
+    });
+
     it.each([undefined, null, '', 42, {}])('rejects a missing or non-string token (%j) without asking Google', async (token) => {
         await expect(requireAdmin(token)).rejects.toThrow('Not signed in.');
         expect(verifyIdToken).not.toHaveBeenCalled();

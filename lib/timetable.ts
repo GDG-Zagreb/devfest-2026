@@ -200,7 +200,7 @@ export function buildPublicTimetable(
         if (outcome === 'shown') {
             items.push({
                 ...base,
-                title: record.title?.trim() || speaker?.name || '',
+                title: record.title?.trim() || speaker?.name || record.speakerName?.trim() || '',
                 description: record.description?.trim() || undefined,
                 presenter: record.speakerName
                     ? { name: speaker?.speakerName ?? record.speakerName, role: speaker?.speakerInfo }

@@ -84,6 +84,11 @@ describe('buildPublicTimetable', () => {
         expect(shown.speaker).toBeUndefined();
     });
 
+    it('never shows a blank title: a free-text presenter without a title is shown under their name', () => {
+        const [shown] = buildPublicTimetable([item({ speakerName: 'Jasper', title: undefined })], speakerData(), NOW);
+        expect(shown).toMatchObject({ title: 'Jasper', tba: false, presenter: { name: 'Jasper' } });
+    });
+
     it('drops hidden non-session items and keeps visible ones', () => {
         const items = buildPublicTimetable(
             [
@@ -253,19 +258,19 @@ describe('where timetable records come from', () => {
     it('getPublicTimetable combines both collections: an unpublished speaker turns the slot into TBA', async () => {
         vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/key.json');
         const record = itemDoc();
-        db.seed('timetable', { '1015-talks': record });
+        db.seed('timetable', { 'ses-000000000001': record });
         db.seed('speakers', { ada: { ...speaker({ isPublishable: false }), order: 0 } });
-        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['1015-talks', true]]);
+        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['ses-000000000001', true]]);
 
         db.seed('speakers', { ada: { ...speaker({ isPublishable: true }), order: 0 } });
-        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['1015-talks', false]]);
+        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['ses-000000000001', false]]);
     });
 
     it('getPublicTimetable hides the presenter of a malformed speaker document, and of every speaker when speakers fail to load', async () => {
         vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', '/key.json');
-        db.seed('timetable', { '1015-talks': itemDoc() });
+        db.seed('timetable', { 'ses-000000000001': itemDoc() });
         db.seed('speakers', { ada: { ...speaker(), publishAt: 'tomorrow', order: 0 } });
-        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba, i.title])).toEqual([['1015-talks', true, 'To be announced']]);
+        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba, i.title])).toEqual([['ses-000000000001', true, 'To be announced']]);
 
         // Healthy timetable read, failing speakers read: nothing named may leak.
         db.seed('speakers', { ada: { ...speaker(), order: 0 } });
@@ -274,7 +279,7 @@ describe('where timetable records come from', () => {
             if (name === 'speakers') throw new Error('UNAVAILABLE');
             return real(name);
         });
-        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['1015-talks', true]]);
+        expect((await getPublicTimetable(NOW)).map((i) => [i.id, i.tba])).toEqual([['ses-000000000001', true]]);
     });
 
     it('stage names: defaults when unconfigured or on error, stored names otherwise', async () => {

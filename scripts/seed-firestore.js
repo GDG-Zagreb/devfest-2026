@@ -12,7 +12,7 @@
  *
  * speakers: document id = slug of speakerName (e.g. "Senko Rašić" -> "senko-rasic"). `order` keeps the JSON
  * order, which decides display order and which speakers are featured.
- * timetable: document id = the item's own `id` (e.g. "1015-talks"); `order` keeps the JSON order.
+ * timetable: document id = the item's own `id` (e.g. "ses-3fa9c27b01de"); `order` keeps the JSON order.
  */
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
@@ -36,8 +36,16 @@ function credential() {
     throw new Error('Set FIREBASE_SERVICE_ACCOUNT (key JSON on one line) or GOOGLE_APPLICATION_CREDENTIALS (key file path).');
 }
 
+// Same mapping as slugify() in app/admin/actions.ts: letters like đ have no accent for NFD to strip.
 const slug = (name) =>
     name
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .replace(/ł/g, 'l')
+        .replace(/Ł/g, 'L')
+        .replace(/ø/g, 'o')
+        .replace(/Ø/g, 'O')
+        .replace(/ß/g, 'ss')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
