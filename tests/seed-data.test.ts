@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import speakersData from '@/json/speakers.json';
 import timetableData from '@/json/timetable.json';
-import { SPEAKER_TYPES } from '@/lib/speaker-constants';
+import { isPhotoId, isSessionId } from '@/lib/ids';
+import { SPEAKER_TYPES, uploadedPhotoId } from '@/lib/speaker-constants';
 import { validateSchedule, type SpeakerRecord } from '@/lib/speakers';
 import { validateTimetableRecord } from '@/lib/timetable';
 
@@ -36,6 +37,15 @@ describe('json/speakers.json', () => {
     });
 });
 
+describe('json/speakers.json photos', () => {
+    it('point at opaque photo ids (img-<12 hex>), never at the speaker name', () => {
+        for (const speaker of speakers) {
+            const photoId = uploadedPhotoId(speaker.imgSrc);
+            expect(photoId && isPhotoId(photoId), speaker.speakerName).toBe(true);
+        }
+    });
+});
+
 describe('json/timetable.json', () => {
     it('has unique ids and only valid records', () => {
         expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
@@ -44,6 +54,10 @@ describe('json/timetable.json', () => {
 
     it('ids are safe document ids (the admin refuses anything else)', () => {
         for (const record of items) expect(record.id).toMatch(/^[a-z0-9-]+$/);
+    });
+
+    it('ids are opaque (ses-<12 hex>): they are the public session ids, so they must carry no time or name', () => {
+        for (const record of items) expect(isSessionId(record.id), record.id).toBe(true);
     });
 
     it('has no overlapping items within a column, and nothing overlapping a full-width item', () => {

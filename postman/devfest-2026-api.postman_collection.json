@@ -35,7 +35,7 @@
                 "exec": [
                   "pm.test('CORS is open to any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));",
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Content-Type is JSON', () => pm.response.to.have.header('Content-Type', /application\\/json/));",
+                  "pm.test('Content-Type is JSON', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json/));",
                   "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'presenters'];",
                   "const checkSession = (s) => {",
                   "    pm.expect(s).to.have.all.keys(SESSION_KEYS);",
@@ -68,7 +68,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/sessions?type=talk",
+              "raw": "{{baseUrl}}/api/sessions",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -99,7 +99,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/api/sessions?type=talk",
+                  "raw": "{{baseUrl}}/api/sessions",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -147,7 +147,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/api/sessions?type=talk",
+                  "raw": "{{baseUrl}}/api/sessions",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -257,6 +257,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const requestedId = pm.request.url.getPath().split('/').filter(Boolean).pop();\nif (!/^ses-/.test(requestedId)) { pm.test('id is set: no session is published yet, so there is nothing to fetch', () => pm.expect.fail('empty id: /api/sessions/ redirects to the list')); return; }",
                   "pm.test('CORS is open to any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));",
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'presenters'];",
@@ -269,7 +270,7 @@
                   "};",
                   "const session = pm.response.json();",
                   "pm.test('Is the session itself, without the event wrapper', () => { pm.expect(session).to.not.have.property('event'); checkSession(session); });",
-                  "pm.test('Id matches the request', () => pm.expect(session.id).to.eql(pm.variables.replaceIn(pm.request.url.variables.get('id'))));"
+                  "pm.test('Id matches the request', () => pm.expect(session.id).to.eql(requestedId));"
                 ]
               }
             }
@@ -493,7 +494,8 @@
               "variable": [
                 {
                   "key": "id",
-                  "value": "{{sessionId}}"
+                  "value": "ses-3fa9c27b01de",
+                  "description": "Any id works: a preflight does not look the session up."
                 }
               ]
             },
@@ -531,6 +533,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const requestedId = pm.request.url.getPath().split('/').filter(Boolean).pop();\nif (!/^img-/.test(requestedId)) { pm.test('id is set: no presenter has a photo yet, so there is nothing to fetch', () => pm.expect.fail('empty id: /api/speaker-photos/ is not an endpoint')); return; }",
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('Is an image', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^image\\//));",
                   "pm.test('Is not sniffable', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));",
@@ -543,7 +546,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/speaker-photos/:id?v=1",
+              "raw": "{{baseUrl}}/api/speaker-photos/:id",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -577,7 +580,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/api/speaker-photos/:id?v=1",
+                  "raw": "{{baseUrl}}/api/speaker-photos/:id",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -695,7 +698,8 @@
               "variable": [
                 {
                   "key": "id",
-                  "value": "{{photoId}}"
+                  "value": "img-9b1e44d0a7c2",
+                  "description": "Any id works: a preflight does not look the photo up."
                 }
               ]
             },

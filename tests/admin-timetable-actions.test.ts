@@ -132,6 +132,12 @@ describe('updateTimetableItem', () => {
         expect(revalidatePath).toHaveBeenCalledWith('/agenda');
     });
 
+    it('works with the opaque session ids used in production', async () => {
+        db.seed('timetable', { 'ses-3fa9c27b01de': doc() });
+        expect((await updateTimetableItem(ADMIN_TOKEN, 'ses-3fa9c27b01de', { isPublishable: false })).ok).toBe(true);
+        expect(db.read('timetable', 'ses-3fa9c27b01de')?.isPublishable).toBe(false);
+    });
+
     it('moves an item to another stage and changes its times', async () => {
         await updateTimetableItem(ADMIN_TOKEN, '1015-talks', { track: 'builders', startTime: '2026-12-05T16:00:00+01:00', endTime: '2026-12-05T16:30:00+01:00' });
         expect(db.read('timetable', '1015-talks')).toMatchObject({ track: 'builders', startTime: '2026-12-05T16:00:00+01:00', endTime: '2026-12-05T16:30:00+01:00' });
