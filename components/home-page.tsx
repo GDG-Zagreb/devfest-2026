@@ -1,5 +1,6 @@
 'use client';
 
+import AgendaCallout from '@/components/agenda-callout';
 import BuildersTrack from '@/components/builders-track';
 import ImageMarquee from '@/components/image-marquee';
 // Alternate gallery: `@/components/image-gallery` (enlarged in-place mosaic, Option A).
@@ -15,7 +16,7 @@ import DevFestLogoDark from '@/public/assets/DF26-Logo-Lockup-Primary_With-Date-
 import FlutterCroatiaLogo from '@/public/assets/flutter-croatia-logo.jpg';
 import GDGZagrebLogo from '@/public/assets/GDG-Zagreb-logo@3x.png';
 import SponzorskiPaketi from '@/public/assets/sponzorski-paketi.png';
-import { MapPin, Sparkles, Users, X, Smartphone, Globe, Cloud, Ticket, Laptop, Dumbbell } from 'lucide-react';
+import { MapPin, Sparkles, Users, X, Smartphone, Globe, Cloud, Ticket, Laptop, Dumbbell, CalendarDays } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -122,7 +123,7 @@ const MainPage = ({ featuredSpeakers }: HomePageProps) => {
 
                                 {/* Free registration CTA */}
                                 <div className='space-y-3 pt-2'>
-                                    <div className='flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3'>
+                                    <div className='flex flex-col sm:flex-row sm:flex-wrap items-center justify-center lg:justify-start gap-3'>
                                         <Link
                                             href={REGISTER_URL}
                                             target='_blank'
@@ -131,6 +132,13 @@ const MainPage = ({ featuredSpeakers }: HomePageProps) => {
                                         >
                                             <Ticket className='w-5 h-5' />
                                             Get your free ticket
+                                        </Link>
+                                        <Link
+                                            href='/agenda'
+                                            className='inline-flex items-center justify-center gap-3 px-8 h-14 rounded-2xl border-2 border-accent-blue text-gray-900 dark:text-gray-100 text-xl font-bold transition-colors hover:bg-accent-blue/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+                                        >
+                                            <CalendarDays className='w-5 h-5' />
+                                            See the agenda
                                         </Link>
                                         <span className='inline-flex items-center h-8 px-3 rounded-full bg-accent-green/10 border border-accent-green/30 text-sm font-semibold text-accent-green'>
                                             Free for everyone
@@ -226,6 +234,9 @@ const MainPage = ({ featuredSpeakers }: HomePageProps) => {
 
                 {/* Featured Speakers (isFeatured + isPublishable, max MAX_FEATURED; hidden when none) */}
                 {featuredSpeakers}
+
+                {/* Agenda */}
+                <AgendaCallout />
 
                 {/* Topics Section */}
                 <section className='py-16'>

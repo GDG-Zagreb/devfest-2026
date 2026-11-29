@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { ModeToggle } from '@/components/theme-toggle';
 import { siteConfig } from '@/config/site';
-import { MessagesSquare, Mic2, Lightbulb, Menu, ChevronDown, ExternalLink, Users, type LucideIcon } from 'lucide-react';
+import { MessagesSquare, Mic2, Lightbulb, Menu, ChevronDown, ExternalLink, Users, CalendarDays, type LucideIcon } from 'lucide-react';
 import { Button } from './ui/button';
 import Link from 'next/link';
 import {
@@ -20,11 +20,11 @@ export function SiteHeader() {
             label: 'Speakers',
             icon: Users,
         },
-        // {
-        //     href: '/agenda',
-        //     label: 'Agenda',
-        //     icon: Calendar,
-        // },
+        {
+            href: '/agenda',
+            label: 'Agenda',
+            icon: CalendarDays,
+        },
     ];
 
     const externalLinks: Array<{ href: string; label: string; icon: LucideIcon; disabled?: boolean }> = [

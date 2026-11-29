@@ -87,6 +87,7 @@ A [Postman](https://www.postman.com/) collection with an environment for product
 - Security headers are set in `next.config.js` (the admin additionally cannot be framed).
 - Photo uploads are validated by their bytes (JPEG, PNG, WebP) and served with `nosniff`.
 - Organizer texts are rendered as React elements, never as HTML.
+- The public API has no rate limiter in the code. It relies on caching (sessions 60 s at the CDN, photos 1 h, Firestore reads 1 h), which does not help against requests with varying URLs or guessed ids (those are never cached). Add a rate-limit rule for `/api/*` in the Vercel dashboard (Firewall, for example 60 requests per minute per IP); it needs no code.
 
 ## 🧪 Tests
 
