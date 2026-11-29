@@ -82,7 +82,6 @@ describe('parseRichText: long unstructured text', () => {
 });
 
 describe('parseRichText: sentence splitting details', () => {
-    const LONG = (tail: string) => `${'A sentence that goes on for a while to be long. '.repeat(8)}${tail}`;
 
     it('an ordinary sentence ending in "no." is still a sentence end (abbreviations are case sensitive)', () => {
         const first = `${'word '.repeat(70)}so the answer is no.`;

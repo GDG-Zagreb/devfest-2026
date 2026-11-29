@@ -1,165 +1,112 @@
 # DevFest Croatia 2026 Website
 
-This is the official website for DevFest Croatia 2026 (organized by GDG Zagreb), built with [Next.js](https://nextjs.org/) and featuring a modern, responsive design with a multi-year archive.
+The official website for DevFest Croatia 2026 (organized by GDG Zagreb), built with [Next.js](https://nextjs.org/) (App Router), with a multi-year archive, an organizer admin and a public sessions API for the builder track.
+
+Event day: 5 December 2026, Zagreb.
 
 ## 🚀 Getting Started
 
-### Development Server
+Requires **Node 22** (see `engines` in `package.json`).
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-### Available Scripts
+Without Firebase credentials the site still runs locally: it falls back to the seed files `json/speakers.json` and `json/timetable.json` (speaker photos of 2026 are stored in Firestore, so they show as broken images in that mode). On Vercel there is no fallback: a missing or failing Firestore shows nothing.
+
+### Environment variables
+
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `FIREBASE_SERVICE_ACCOUNT` | Vercel | The service-account key JSON (one line). Never commit it. |
+| `GOOGLE_APPLICATION_CREDENTIALS` | `.env.local` | Path to the key file, for local development (the repo ignores `.secrets/`). |
+| `ADMIN_EMAILS` | Vercel, `.env.local` | Comma-separated Google accounts allowed into `/admin`. Unset = nobody. |
+
+The Firebase web config in `lib/firebase-client.ts` only identifies the project (it is not a secret). Add the site's domains under Firebase Authentication → Authorized domains for sign-in to work.
+
+### Scripts
 
 ```bash
-npm run dev          # Start development server
-npm run build        # Build for production
-npm run start        # Start production server
-npm run lint         # Run ESLint
-npm test             # Run the unit tests (Vitest; no Firebase needed)
-npm run type-check   # Run TypeScript type checking
-npm run type-check:watch  # Run type checking in watch mode
+npm run dev          # Development server
+npm run build        # Production build
+npm run start        # Serve the production build
+npm run lint         # ESLint
+npm run type-check   # TypeScript
+npm test             # Unit tests (Vitest, no Firebase needed)
+npm run check        # Lint + type-check + tests
 ```
 
-## 🏗️ Project Structure
+## 📊 Data
 
-```
-├── app/                 # Next.js 16 App Router pages
-│   ├── page.tsx        # Landing page (incl. featured speakers)
-│   ├── speakers/       # Speakers listing page
-│   ├── _agenda/        # Agenda page, disabled (underscore = not routed)
-│   └── archive/        # Past editions: 2023, 2024, 2025 (speakers + agenda)
-├── components/         # React components
-│   ├── ui/            # shadcn/ui components
-│   ├── speakers/      # Speaker tile, detail dialog, placeholder card
-│   └── ...            # Custom components
-├── config/            # Site config (config/site.ts)
-├── json/              # Conference data
-│   ├── speakers.json  # Current year speakers database
-│   └── archive/       # Past editions: speakers.json + enter.json/shift.json per year
-├── lib/               # Utility functions
-└── public/            # Static assets (speaker-photos/<year>/ holds archive speaker photos; 2026 photos are in Firestore)
-```
+**Firestore is the source of truth** for the 2026 edition. The JSON files in `json/` are only seed data, plus the archive years, which stay JSON.
 
-## 📊 Data Architecture
+| Data | Where | Edited in |
+| --- | --- | --- |
+| Speakers | Firestore `speakers` | `/admin/speakers` |
+| Agenda (timetable) | Firestore `timetable`, stage names in `settings/timetable` | `/admin/agenda` |
+| Speaker photos | Firestore `speakerPhotos` | `/admin/speakers` (uploads) |
+| Past editions 2023–2025 | `json/archive/<year>/` and `public/speaker-photos/<year>/` | the files |
 
-### Speaker and Stage Management
+Seed an empty project with `node --env-file=.env.local scripts/seed-firestore.js` (add `--collection=timetable` for the agenda). It creates missing documents and never overwrites.
 
-This project uses a **referential data architecture** that eliminates duplication between speaker information and stage schedules. See [`speakers-and-stages.md`](./speakers-and-stages.md) for detailed documentation.
+### Embargo
 
-**Key Features:**
-- ✅ **Single source of truth** for speaker data
-- ✅ **Multi-stage support** for past editions (Enter & Shift stages)
-- ✅ **Archive system** for historical conferences
-- ✅ **Type-safe** speaker references
-- ✅ **Easy maintenance** and updates
+Nothing about a speaker is public until the organizers allow it. A speaker is visible only while `isPublishable` is on and any scheduled `publishAt` / `unpublishAt` allows it, and every public output (pages, the agenda, the API, the photos) follows that one rule. An agenda slot whose speaker is not visible shows "To be announced". See [`CLAUDE.md`](./CLAUDE.md) for the details and the functions that implement it.
 
-### Quick Example
+### Archive
 
-```json
-// speakers.json - Central database
-{
-  "speakerName": "Jane Doe",
-  "name": "Building Modern Web Apps",
-  // ... complete speaker info
-}
+`/archive` shows the 2023, 2024 and 2025 editions (speakers and stage schedules). The speaker/stage data model of the archive years is described in [`speakers-and-stages.md`](./speakers-and-stages.md).
 
-// archive/<year>/enter.json - Stage schedule
-{
-  "time": "10:00",
-  "speakerRef": "Jane Doe",  // References speaker by name
-  "id": 1
-}
-```
+## 🔐 Admin
 
-The system automatically merges speaker data with stage schedules at runtime.
+Organizers manage speakers and the agenda at `/admin` (not linked from the navbar). They sign in with Google; every action is checked on the server (ID token, including revocation, and the `ADMIN_EMAILS` allowlist) before anything is written.
 
-## 🎨 UI Components
+- **Speakers**: create and edit, photo upload (resized in the browser), and one Visibility dialog (hidden / visible now / reveal on a date, plus featured on the landing page).
+- **Agenda**: publish switch, stage, times, title, description and presenter per item, and the names of the three columns. Overlaps are flagged, not rejected.
 
-Built with modern design patterns:
-- **shadcn/ui** components for consistent design
-- **Tailwind CSS** for responsive styling  
-- **Lucide React** icons
-- **Radix UI** primitives (dialog, tabs, accordion)
-- **Next.js Image** optimization
+## 🔌 Public API
 
-### Featured Components
-- **FeaturedSpeakers**: Landing page spotlight cards for up to `MAX_FEATURED` speakers (`lib/speaker-constants.ts`) with `isFeatured` and `isPublishable`; hidden when there are none, "To be announced" placeholders fill the row on larger screens when there are fewer than 3
-- **SpeakerTile / SpeakerDetails / SpeakerPlaceholder** (`components/speakers/`): Speaker card, bio and talk dialog, and placeholder used on `/speakers` and the landing page
-- **SpeakerCard**: Accordion-style speaker profiles used by the archive pages
-- **ImageGallery / ImageMarquee**: Responsive photo gallery and marquee band
-- **AgendaItem**: Agenda display with speaker integration (archive agendas)
+Read-only, unauthenticated, CORS open to any origin, JSON errors shaped `{ "error": "<message>" }`. Documentation for builders is on the `/builders` page.
 
-## 🛠️ Development Features
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/sessions` | All published sessions with the event info. `?type=talk\|workshop\|pitch` filters. |
+| `GET /api/sessions/{id}` | One session. |
+| `GET /api/speaker-photos/{id}` | A presenter photo (use the `photoUrl` of a presenter). |
 
-### TypeScript Support
-Full TypeScript integration with type checking:
-```bash
-npm run type-check:watch  # Catch type errors during development
-```
+Ids are opaque (`ses-…` for sessions, `img-…` for photos), so never build or guess one; take them from the list response. Sessions are the published `session` items of the agenda joined with the speakers, and an item appears only when it is published and its speaker is visible.
 
-### Archive System
-Supports multiple conference years with backward compatibility:
-- `2023/` - Original conference data structure
-- `2024/` - Referential speaker system
-- `2025/` - Last archived edition (speakers and both stage schedules)
+A [Postman](https://www.postman.com/) collection with an environment for production and local is in [`postman/`](./postman). With newman: `npx newman run postman/devfest-2026-api.postman_collection.json -e postman/local.postman_environment.json` while `npm run dev` is running.
 
-The current edition (2026) lives in `json/speakers.json`. Speakers stay hidden until `isPublishable` is `true`, and `isFeatured` adds them to the landing page (up to `MAX_FEATURED`). The schedule lives in the Firestore agenda (edited in `/admin/agenda`) and is exposed as a public JSON API (`/api/sessions`, `/api/sessions?type=talk|workshop|pitch`, `/api/sessions/{id}`); a session appears there once it is published and its speaker is live. See [`speakers-and-stages.md`](./speakers-and-stages.md).
+## 🛡️ Security
 
-### Responsive Design
-- **Mobile-first** approach
-- **Multi-breakpoint** layouts
-- **Dark mode** support via next-themes
+- Firestore rules deny all client access (`firestore.rules`, deployed with `npx firebase-tools deploy --only firestore:rules --project devfesthr-2026`); the server uses the Admin SDK.
+- Security headers are set in `next.config.js` (the admin additionally cannot be framed).
+- Photo uploads are validated by their bytes (JPEG, PNG, WebP) and served with `nosniff`.
+- Organizer texts are rendered as React elements, never as HTML.
 
-## 📝 Key Technologies
+## 🧪 Tests
 
-- **Next.js 16** - React framework with App Router
-- **React 19**
-- **TypeScript** - Type safety and developer experience
-- **Tailwind CSS 4** - Utility-first styling (configured in CSS, `app/globals.css`)
-- **shadcn/ui** - Modern component library
-- **Radix UI** - Accessible component primitives
-
-## 🔧 Configuration Files
-
-- `postcss.config.js` - PostCSS / Tailwind CSS 4 setup
-- `tsconfig.json` - TypeScript configuration
-- `next.config.js` - Next.js configuration
-- `CLAUDE.md` - Claude Code development guidelines
-
-## 📚 Documentation
-
-- [`speakers-and-stages.md`](./speakers-and-stages.md) - Detailed explanation of the speaker/stage data architecture
-- [`CLAUDE.md`](./CLAUDE.md) - Development guidelines for Claude Code instances
+`npm test` runs Vitest on an in-memory Firestore, so it never touches Firebase. It covers the embargo rules, the sessions API, the admin auth and every admin action, the security headers and the seed files. A change to an embargo or auth rule should come with a test.
 
 ## 🚀 Deployment
 
-The easiest way to deploy is using the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme):
+Deployed on [Vercel](https://vercel.com/). Set the Node version to 22.x, and add `FIREBASE_SERVICE_ACCOUNT` and `ADMIN_EMAILS` in the project settings. Saving in `/admin` refreshes the cached data immediately; otherwise it refreshes within an hour.
 
-1. Connect your repository to Vercel
-2. Configure build settings (auto-detected)
-3. Deploy with zero configuration
+## 📚 Documentation
 
-### Build Process
-```bash
-npm run build     # Creates optimized production build
-npm run start     # Serves production build locally
-```
+- [`CLAUDE.md`](./CLAUDE.md): architecture and development guidelines (also used by Claude Code)
+- [`speakers-and-stages.md`](./speakers-and-stages.md): the data model and the sessions API fields
 
 ## 🤝 Contributing
 
-1. Follow the TypeScript patterns established in the codebase
-2. Use the referential data architecture for speaker management
-3. Run type checking before committing: `npm run type-check`
-4. Follow the component patterns in `components/` directory
-5. Update documentation when making architectural changes
+1. Run `npm run check` before committing.
+2. Change speakers and the agenda in `/admin`, not in the JSON files.
+3. Any change to an embargo or auth rule needs a test.
+4. Update this file and `CLAUDE.md` when the architecture changes.
 
 ## 📧 Contact
 

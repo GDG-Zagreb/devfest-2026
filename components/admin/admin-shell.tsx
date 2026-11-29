@@ -21,6 +21,8 @@ import {
     type TimetableAdminData,
     type TimetablePatch,
 } from '@/app/admin/timetable-actions';
+import { itemChangeNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
+import { ToastRegion, useToasts } from '@/components/admin/toasts';
 import { Button } from '@/components/ui/button';
 import { getFirebaseAuth } from '@/lib/firebase-client';
 import type { StageNames } from '@/lib/timetable-constants';
@@ -32,7 +34,8 @@ type Session = { state: 'loading' } | { state: 'signed-out' } | { state: 'signed
 export type AdminContextValue = {
     speakers: AdminSpeaker[];
     timetable: TimetableAdminData;
-    refresh: () => Promise<void>;
+    /** Reloads both lists from the server; resolves to whether it worked (the shell shows the error itself). */
+    refresh: () => Promise<boolean>;
     updateSpeakerFlags: (id: string, patch: SpeakerPatch) => Promise<string | null>;
     saveSpeakerDetails: (id: string | null, input: SpeakerInput) => Promise<string | null>;
     loadPhoto: (id: string) => Promise<string | null>;
@@ -64,6 +67,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     const [timetable, setTimetable] = useState<TimetableAdminData | null>(null);
     const [denied, setDenied] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const { toasts, notify, dismiss } = useToasts();
 
     useEffect(() => {
         return onAuthStateChanged(getFirebaseAuth(), (user) => {
@@ -77,8 +81,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
     const user = session.state === 'signed-in' ? session.user : null;
 
-    const load = useCallback(async () => {
-        if (!user) return;
+    const load = useCallback(async (): Promise<boolean> => {
+        if (!user) return false;
         setError(null);
         try {
             const token = await user.getIdToken();
@@ -92,9 +96,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
             }
             if (speakerResult.ok) setSpeakers(speakerResult.data);
             if (timetableResult.ok) setTimetable(timetableResult.data);
+            return speakerResult.ok && timetableResult.ok;
         } catch {
             // Network drop or a failed deploy mid-request: show it instead of waiting on "Loading…" forever.
             setError('Could not reach the server. Check your connection and use Refresh or sign out and in again.');
+            return false;
         }
     }, [user]);
 
@@ -134,6 +140,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         const result = await updateSpeaker(await user.getIdToken(), id, patch);
         if (!result.ok) return result.error;
         setSpeakers((current) => current?.map((speaker) => (speaker.id === id ? result.data : speaker)) ?? current);
+        notify(speakerChangeNotice(speakers?.find((speaker) => speaker.id === id), result.data));
         void reloadTimetable();
         return null;
     };
@@ -144,6 +151,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         const result = await updateTimetableItem(await user.getIdToken(), id, patch);
         if (!result.ok) return result.error;
         setTimetable(result.data);
+        const changed = result.data.items.find((item) => item.id === id);
+        if (changed) notify(itemChangeNotice(timetable?.items.find((item) => item.id === id), changed));
         return null;
     };
 
@@ -152,6 +161,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         const result = await updateStageNames(await user.getIdToken(), names);
         if (!result.ok) return result.error;
         setTimetable(result.data);
+        notify(STAGE_NAMES_NOTICE);
         return null;
     };
 
@@ -166,6 +176,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 ? [...current, result.data]
                 : current.map((speaker) => (speaker.id === id ? result.data : speaker));
         });
+        notify(speakerSavedNotice(id === null ? undefined : speakers?.find((speaker) => speaker.id === id), result.data));
         void reloadTimetable();
         return null;
     };
@@ -264,6 +275,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     </div>
                 )}
             </div>
+            <ToastRegion toasts={toasts} onDismiss={dismiss} />
         </section>
     );
 }

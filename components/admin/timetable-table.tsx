@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import type { AdminTimetableItem, TimetableAdminData, TimetablePatch } from '@/app/admin/timetable-actions';
+import { RefreshButton } from '@/components/admin/refresh-button';
 import { StageNamesForm } from '@/components/admin/stage-names-form';
 import { TimetableItemDialog } from '@/components/admin/timetable-item-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -44,7 +45,7 @@ type Props = {
     onUpdate: (id: string, patch: TimetablePatch) => Promise<string | null>;
     /** Renames the columns. Resolves to an error message, or null when saved. */
     onUpdateStages: (names: StageNames) => Promise<string | null>;
-    onRefresh: () => Promise<void>;
+    onRefresh: () => Promise<boolean>;
 };
 
 export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onRefresh }: Props) {
@@ -80,9 +81,7 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onRef
                 <p>
                     {data.items.length} items. Changes show on /agenda straight away. Times are Croatian time.
                 </p>
-                <Button variant='outline' size='sm' onClick={() => void onRefresh()}>
-                    Refresh
-                </Button>
+                <RefreshButton onRefresh={onRefresh} />
             </div>
 
             <StageNamesForm names={data.stageNames} onSave={onUpdateStages} />

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { AdminSpeaker, SpeakerInput, SpeakerPatch } from '@/app/admin/actions';
 import { PublishStatusBadge } from '@/components/admin/publish-status-badge';
+import { RefreshButton } from '@/components/admin/refresh-button';
 import { VisibilityDialog } from '@/components/admin/visibility-dialog';
 import { SpeakerFormDialog, type SpeakerFormTarget } from '@/components/admin/speaker-form-dialog';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ type Props = {
     onSave: (id: string | null, input: SpeakerInput) => Promise<string | null>;
     /** Loads a speaker's stored photo as a data URL for the edit form. */
     onLoadPhoto: (id: string) => Promise<string | null>;
-    onRefresh: () => Promise<void>;
+    onRefresh: () => Promise<boolean>;
 };
 
 export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefresh }: Props) {
@@ -52,9 +53,7 @@ export function SpeakersTable({ speakers, onUpdate, onSave, onLoadPhoto, onRefre
                     straight away; the public API can lag up to a minute.
                 </p>
                 <div className='flex gap-2'>
-                    <Button variant='outline' size='sm' onClick={() => void onRefresh()}>
-                        Refresh
-                    </Button>
+                    <RefreshButton onRefresh={onRefresh} />
                     <Button size='sm' onClick={() => setEditing({ mode: 'create' })}>
                         Add speaker
                     </Button>

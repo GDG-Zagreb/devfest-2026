@@ -1,0 +1,108 @@
+import type { AdminSpeaker } from '@/app/admin/actions';
+import type { AdminTimetableItem } from '@/app/admin/timetable-actions';
+import { formatZagreb } from '@/lib/zagreb-time';
+
+/**
+ * The confirmation an organizer sees after a change is saved. Pure functions of "what it was" and "what the server
+ * says it is now", so what is announced is what really happened (for example, a speaker switched on with a future
+ * reveal date is announced as scheduled, not as live) and the wording can be tested.
+ */
+
+export type Notice = {
+    /** `warning` is for a save that worked but may not do what the organizer expects (it is still saved). */
+    tone: 'success' | 'warning';
+    text: string;
+};
+
+const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+
+/** A speaker's visibility or featured switch changed (the table switches and the Visibility dialog). */
+export function speakerChangeNotice(before: AdminSpeaker | undefined, after: AdminSpeaker): Notice {
+    const name = after.speakerName;
+    const parts: string[] = [];
+    let tone: Notice['tone'] = 'success';
+
+    const visibilityChanged =
+        !before || before.status !== after.status || before.isPublishable !== after.isPublishable || before.publishAt !== after.publishAt;
+    if (visibilityChanged) {
+        switch (after.status) {
+            case 'live':
+                parts.push(`${name} is now live on the site.`);
+                break;
+            case 'scheduled':
+                parts.push(`${name} stays hidden until ${formatZagreb(after.publishAt)}, then goes live.`);
+                break;
+            case 'hidden':
+                parts.push(`${name} is hidden from the site.`);
+                break;
+            case 'expired':
+                parts.push(`${name} is no longer shown: the unpublish time has passed.`);
+                break;
+            case 'invalid':
+                parts.push(`${name} is switched on, but the dates do not allow showing them. Check the dates.`);
+                tone = 'warning';
+                break;
+        }
+    }
+
+    if (!before || before.isFeatured !== after.isFeatured) {
+        if (after.isFeatured) {
+            parts.push(
+                after.status === 'live'
+                    ? `${name} is featured on the landing page.`
+                    : `${name} is marked featured and appears on the landing page once live.`
+            );
+        } else {
+            parts.push(`${name} is no longer featured.`);
+        }
+    }
+
+    return { tone, text: parts.length > 0 ? parts.join(' ') : `Saved ${name}. Nothing changed.` };
+}
+
+/** A speaker was created (`before` undefined) or their details were edited. */
+export function speakerSavedNotice(before: AdminSpeaker | undefined, after: AdminSpeaker): Notice {
+    if (!before) {
+        return { tone: 'success', text: `${after.speakerName} was added. They are hidden until you switch Published on.` };
+    }
+    const photo = before.imgSrc !== after.imgSrc ? ' The photo was replaced.' : '';
+    return { tone: 'success', text: `Saved the details of ${after.speakerName}.${photo}` };
+}
+
+/** An agenda item changed (publish switch, stage, times, text, presenter). */
+export function itemChangeNotice(before: AdminTimetableItem | undefined, after: AdminTimetableItem): Notice {
+    const label = after.title || after.speakerName || 'The item';
+    const parts: string[] = [];
+    let tone: Notice['tone'] = 'success';
+
+    if (before && before.isPublishable !== after.isPublishable) {
+        if (after.isPublishable) {
+            if (after.outcome === 'shown') {
+                parts.push(`${label} is now on /agenda.`);
+            } else {
+                parts.push(`${label} is switched on, but /agenda shows "To be announced" because the presenter is not live.`);
+                tone = 'warning';
+            }
+        } else {
+            parts.push(
+                after.outcome === 'tba'
+                    ? `${label} is switched off. /agenda shows "To be announced" in its place.`
+                    : `${label} is no longer on /agenda.`
+            );
+        }
+    }
+
+    const moved = !!before && (before.track !== after.track || before.startTime !== after.startTime || before.endTime !== after.endTime);
+    if (parts.length === 0) parts.push(moved ? `${label} was moved.` : `Saved ${label}.`);
+
+    if (moved && after.overlaps.length > 0) {
+        parts.push(
+            `It overlaps ${after.overlaps.length} other ${plural(after.overlaps.length, 'item', 'items')} in the same column.`
+        );
+        tone = 'warning';
+    }
+
+    return { tone, text: parts.join(' ') };
+}
+
+export const STAGE_NAMES_NOTICE: Notice = { tone: 'success', text: 'Stage names saved. /agenda uses them straight away.' };
