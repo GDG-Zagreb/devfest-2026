@@ -8,6 +8,7 @@ import { StageNamesForm } from '@/components/admin/stage-names-form';
 import { TimetableItemDialog, type ItemDialogTarget } from '@/components/admin/timetable-item-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Switch } from '@/components/ui/switch';
 import type { Track } from '@/lib/timetable';
 import { STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
@@ -58,6 +59,7 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onCre
     const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
     const [dialog, setDialog] = useState<ItemDialogTarget>(null);
     const [stageFilter, setStageFilter] = useState<Track | 'every'>('every');
+    const { confirm, confirmDialog } = useConfirm();
 
     const change = async (id: string, patch: TimetablePatch) => {
         setBusyId(id);
@@ -68,12 +70,14 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onCre
         return message;
     };
 
-    const publish = (item: AdminTimetableItem, checked: boolean) => {
+    const publish = async (item: AdminTimetableItem, checked: boolean) => {
         // Turning on an item whose presenter has no speaker record puts the typed name on the public page at once.
         if (checked && item.presenter === 'no-record') {
-            const ok = window.confirm(
-                `"${item.speakerName}" has no speaker record, so publishing shows that name${item.title ? ` and "${item.title}"` : ''} on /agenda right away. Continue?`
-            );
+            const ok = await confirm({
+                title: 'Publish without a speaker record?',
+                description: `"${item.speakerName}" has no speaker record, so publishing shows that name${item.title ? ` and "${item.title}"` : ''} on /agenda right away.`,
+                confirmLabel: 'Publish',
+            });
             if (!ok) return;
         }
         void change(item.id, { isPublishable: checked });
@@ -87,7 +91,8 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onCre
     };
 
     const remove = async (id: string, label: string, warning: string) => {
-        if (!window.confirm(`Delete "${label}" for good? ${warning}`)) return;
+        const ok = await confirm({ title: `Delete "${label}"?`, description: warning, confirmLabel: 'Delete', destructive: true });
+        if (!ok) return;
         setBusyId(id);
         setRowError(null);
         const message = await onDelete(id);
@@ -262,6 +267,7 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onCre
                 </table>
             </div>
 
+            {confirmDialog}
             <TimetableItemDialog target={dialog} stageNames={data.stageNames} speakers={speakers} onClose={() => setDialog(null)} onSave={change} onCreate={create} />
         </div>
     );

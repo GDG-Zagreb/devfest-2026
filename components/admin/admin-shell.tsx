@@ -24,7 +24,7 @@ import {
     type TimetableAdminData,
     type TimetablePatch,
 } from '@/app/admin/timetable-actions';
-import { itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
+import { type Notice, itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
 import { ToastRegion, useToasts } from '@/components/admin/toasts';
 import { Button } from '@/components/ui/button';
 import { getFirebaseAuth } from '@/lib/firebase-client';
@@ -46,6 +46,9 @@ export type AdminContextValue = {
     updateStages: (names: StageNames) => Promise<string | null>;
     createItem: (input: NewTimetableItem) => Promise<string | null>;
     deleteItem: (id: string) => Promise<string | null>;
+    /** A fresh ID token for sections that load their own data (projects), or null when signed out. */
+    getToken: () => Promise<string | null>;
+    notify: (notice: Notice) => void;
 };
 
 const AdminContext = createContext<AdminContextValue | null>(null);
@@ -59,6 +62,7 @@ export function useAdmin(): AdminContextValue {
 const NAV = [
     { href: '/admin/speakers', label: 'Speakers' },
     { href: '/admin/agenda', label: 'Agenda' },
+    { href: '/admin/projects', label: 'Projects' },
 ];
 
 /**
@@ -215,10 +219,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
         [user]
     );
 
+    // Stable between renders: sections that load their own data (projects) depend on it in an effect, so a new
+    // function every render would make them reload forever.
+    const getToken = useCallback(async (): Promise<string | null> => (user ? user.getIdToken() : null), [user]);
+
     const ready = speakers && timetable && !denied;
 
     const value: AdminContextValue | null = ready
-        ? { speakers, timetable, refresh: load, updateSpeakerFlags: update, saveSpeakerDetails: save, loadPhoto, updateItem, updateStages, createItem, deleteItem }
+        ? { speakers, timetable, refresh: load, updateSpeakerFlags: update, saveSpeakerDetails: save, loadPhoto, updateItem, updateStages, createItem, deleteItem, getToken, notify }
         : null;
 
     return (

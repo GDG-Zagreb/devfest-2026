@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPhotoId, isSessionId, newPhotoId, newSessionId } from '@/lib/ids';
+import { isPhotoId, isProjectId, isScreenshotId, isSessionId, newPhotoId, newProjectId, newScreenshotId, newSessionId } from '@/lib/ids';
 import { uploadedPhotoId } from '@/lib/speaker-constants';
 
 describe('public ids', () => {
@@ -32,5 +32,17 @@ describe('uploadedPhotoId', () => {
         expect(uploadedPhotoId('/speaker-photos/2025/herak-ivan.jpeg')).toBeNull();
         expect(uploadedPhotoId('')).toBeNull();
         expect(uploadedPhotoId('/api/speaker-photos/')).toBeNull();
+    });
+});
+
+describe('project ids', () => {
+    it('projects are prj-<12 hex> and screenshots scr-<12 hex>, never repeated, and each validator rejects the other kinds', () => {
+        expect(newProjectId()).toMatch(/^prj-[0-9a-f]{12}$/);
+        expect(newScreenshotId()).toMatch(/^scr-[0-9a-f]{12}$/);
+        expect(new Set(Array.from({ length: 500 }, newProjectId)).size).toBe(500);
+        expect(isProjectId(newProjectId())).toBe(true);
+        expect(isScreenshotId(newScreenshotId())).toBe(true);
+        for (const other of [newSessionId(), newPhotoId(), newScreenshotId(), '', '../x', 'prj-xyz', 'PRJ-0123456789ab']) expect(isProjectId(other), other).toBe(false);
+        for (const other of [newSessionId(), newPhotoId(), newProjectId(), '', 'scr-xyz']) expect(isScreenshotId(other), other).toBe(false);
     });
 });

@@ -19,6 +19,14 @@ const adminSecurityHeaders = [
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
 ];
 
+// The edit link of a submitted project is a secret in the URL. These keep it out of search engines, caches and the
+// Referer header of any link followed from the page.
+const editLinkHeaders = [
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+  { key: 'Cache-Control', value: 'no-store' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+];
+
 const nextConfig = {
   transpilePackages: ['lucide-react'],
   images: {
@@ -35,6 +43,7 @@ const nextConfig = {
     return [
       { source: '/:path*', headers: baseSecurityHeaders },
       { source: '/admin/:path*', headers: adminSecurityHeaders },
+      { source: '/submit/edit/:path*', headers: editLinkHeaders },
     ];
   },
   experimental: {

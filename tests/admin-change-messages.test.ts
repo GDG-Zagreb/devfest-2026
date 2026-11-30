@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AdminSpeaker } from '@/app/admin/actions';
+import type { AdminProject } from '@/app/admin/project-actions';
 import type { AdminTimetableItem } from '@/app/admin/timetable-actions';
-import { itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE } from '@/components/admin/change-messages';
+import { emailsPurgedNotice, itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE, projectChangeNotice, projectDeletedNotice, submissionsNotice } from '@/components/admin/change-messages';
 
 const ada = (overrides: Partial<AdminSpeaker> = {}): AdminSpeaker => ({
     id: 'ada',
@@ -130,5 +131,47 @@ describe('itemCreatedNotice', () => {
         const clash = itemCreatedNotice(item({ overlaps: ['a'] }));
         expect(clash.tone).toBe('warning');
         expect(clash.text).toMatch(/overlaps 1 other item in the same column/);
+    });
+});
+
+describe('project notices', () => {
+    const project = (overrides: Partial<AdminProject> = {}): AdminProject => ({
+        id: 'prj-000000000001',
+        builderName: 'Ada',
+        title: 'Notes',
+        description: 'x',
+        githubUrl: 'https://github.com/a/b',
+        deployUrl: 'https://a.dev',
+        email: 'a@example.com',
+        isPublishable: false,
+        needsReview: true,
+        createdAt: 1,
+        updatedAt: 1,
+        problem: null,
+        ...overrides,
+    });
+
+    it('announces approving, hiding and saving', () => {
+        expect(projectChangeNotice(project(), project({ isPublishable: true })).text).toBe('"Notes" is now on /projects, with its QR code.');
+        expect(projectChangeNotice(project({ isPublishable: true }), project()).text).toBe('"Notes" is hidden from /projects.');
+        expect(projectChangeNotice(project(), project()).text).toBe('Saved "Notes".');
+        expect(projectChangeNotice(project({ isPublishable: true }), project({ isPublishable: true })).text).toMatch(/It is live/);
+    });
+
+    it('announces a delete', () => {
+        expect(projectDeletedNotice('Notes').text).toBe('"Notes" was deleted, with its email and screenshot.');
+        expect(projectDeletedNotice(undefined).text).toBe('The project was deleted, with its email and screenshot.');
+    });
+
+    it('warns when submissions are switched on without an event code', () => {
+        expect(submissionsNotice(true, true).tone).toBe('success');
+        expect(submissionsNotice(true, false).tone).toBe('warning');
+        expect(submissionsNotice(false, true).text).toMatch(/closed/);
+    });
+
+    it('says how many emails were deleted', () => {
+        expect(emailsPurgedNotice(0).text).toBe('There were no contact emails to delete.');
+        expect(emailsPurgedNotice(1).text).toBe('Deleted 1 contact email. The projects are untouched.');
+        expect(emailsPurgedNotice(5).text).toBe('Deleted 5 contact emails. The projects are untouched.');
     });
 });

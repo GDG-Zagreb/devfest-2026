@@ -7,11 +7,17 @@ import { randomBytes } from 'node:crypto';
  */
 const SESSION_PREFIX = 'ses-';
 const PHOTO_PREFIX = 'img-';
+const PROJECT_PREFIX = 'prj-';
+const SCREENSHOT_PREFIX = 'scr-';
 
 const random = () => randomBytes(6).toString('hex');
 
 export const newSessionId = () => `${SESSION_PREFIX}${random()}`;
 export const newPhotoId = () => `${PHOTO_PREFIX}${random()}`;
+export const newProjectId = () => `${PROJECT_PREFIX}${random()}`;
+export const newScreenshotId = () => `${SCREENSHOT_PREFIX}${random()}`;
 
 export const isSessionId = (value: string) => /^ses-[0-9a-f]{12}$/.test(value);
 export const isPhotoId = (value: string) => /^img-[0-9a-f]{12}$/.test(value);
+export const isProjectId = (value: string) => /^prj-[0-9a-f]{12}$/.test(value);
+export const isScreenshotId = (value: string) => /^scr-[0-9a-f]{12}$/.test(value);

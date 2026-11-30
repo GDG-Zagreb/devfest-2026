@@ -1,4 +1,5 @@
 import type { AdminSpeaker } from '@/app/admin/actions';
+import type { AdminProject } from '@/app/admin/project-actions';
 import type { AdminTimetableItem } from '@/app/admin/timetable-actions';
 import { formatZagreb } from '@/lib/zagreb-time';
 
@@ -124,3 +125,29 @@ export function itemDeletedNotice(item: Pick<AdminTimetableItem, 'title' | 'spea
 }
 
 export const STAGE_NAMES_NOTICE: Notice = { tone: 'success', text: 'Stage names saved. /agenda uses them straight away.' };
+
+/** A project was approved, hidden or had its details saved. `before` is how it looked a moment ago. */
+export function projectChangeNotice(before: AdminProject | undefined, after: AdminProject): Notice {
+    const name = `"${after.title}"`;
+    if (before && !before.isPublishable && after.isPublishable) return { tone: 'success', text: `${name} is now on /projects, with its QR code.` };
+    if (before && before.isPublishable && !after.isPublishable) return { tone: 'success', text: `${name} is hidden from /projects.` };
+    if (after.isPublishable) return { tone: 'success', text: `Saved ${name}. It is live, so the change is already on /projects.` };
+    return { tone: 'success', text: `Saved ${name}.` };
+}
+
+export const projectDeletedNotice = (title: string | undefined): Notice => ({
+    tone: 'success',
+    text: `${title ? `"${title}"` : 'The project'} was deleted, with its email and screenshot.`,
+});
+
+export function submissionsNotice(open: boolean, codeConfigured: boolean): Notice {
+    if (!open) return { tone: 'success', text: 'Submissions are closed. Attendees can no longer send, edit or withdraw projects.' };
+    return codeConfigured
+        ? { tone: 'success', text: 'Submissions are open. Attendees need the event code.' }
+        : { tone: 'warning', text: 'Submissions are switched on, but SUBMIT_CODE is not set on the server, so the form stays closed.' };
+}
+
+export const emailsPurgedNotice = (deleted: number): Notice => ({
+    tone: 'success',
+    text: deleted === 0 ? 'There were no contact emails to delete.' : `Deleted ${deleted} contact ${plural(deleted, 'email', 'emails')}. The projects are untouched.`,
+});

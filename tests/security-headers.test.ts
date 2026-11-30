@@ -35,4 +35,13 @@ describe('security headers', () => {
         expect(headers).not.toHaveProperty('Content-Security-Policy');
         expect(headers).not.toHaveProperty('Cross-Origin-Opener-Policy');
     });
+
+    it('the private edit link of a project is not indexed, cached or passed on in the Referer', async () => {
+        const headers = await headersFor('/submit/edit/AbCdEf0123456789AbCdEf0123456789AbCdEf01234');
+        expect(headers['X-Robots-Tag']).toBe('noindex, nofollow');
+        expect(headers['Cache-Control']).toBe('no-store');
+        // The later rule wins over the site-wide one, so a click on any link from this page sends no Referer at all.
+        expect(headers['Referrer-Policy']).toBe('no-referrer');
+        expect(await headersFor('/submit')).not.toHaveProperty('X-Robots-Tag');
+    });
 });

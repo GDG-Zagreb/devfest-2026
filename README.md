@@ -24,6 +24,7 @@ Without Firebase credentials the site still runs locally: it falls back to the s
 | `FIREBASE_SERVICE_ACCOUNT` | Vercel | The service-account key JSON (one line). Never commit it. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `.env.local` | Path to the key file, for local development (the repo ignores `.secrets/`). |
 | `ADMIN_EMAILS` | Vercel, `.env.local` | Comma-separated Google accounts allowed into `/admin`. Unset = nobody. |
+| `SUBMIT_CODE` | Vercel, `.env.local` | The event code attendees type on `/submit`. Unset = the form stays closed. How to generate one: see the Builder projects section below. |
 
 The Firebase web config in `lib/firebase-client.ts` only identifies the project (it is not a secret). Add the site's domains under Firebase Authentication → Authorized domains for sign-in to work.
 
@@ -48,6 +49,7 @@ npm run check        # Lint + type-check + tests
 | Speakers | Firestore `speakers` | `/admin/speakers` |
 | Agenda (timetable) | Firestore `timetable`, stage names in `settings/timetable` | `/admin/agenda` |
 | Speaker photos | Firestore `speakerPhotos` | `/admin/speakers` (uploads) |
+| Builder projects | Firestore `projects`, contact emails in `projectContacts`, images in `projectScreenshots` | attendees at `/submit`, organizers in `/admin/projects` |
 | Past editions 2023–2025 | `json/archive/<year>/` and `public/speaker-photos/<year>/` | the files |
 
 Seed an empty project with `node --env-file=.env.local scripts/seed-firestore.js` (add `--collection=timetable` for the agenda). It creates missing documents and never overwrites.
@@ -66,6 +68,24 @@ Organizers manage speakers and the agenda at `/admin` (not linked from the navba
 
 - **Speakers**: create and edit, photo upload (resized in the browser), and one Visibility dialog (hidden / visible now / reveal on a date, plus featured on the landing page).
 - **Agenda**: publish switch, stage, times, title, description and presenter per item, and the names of the three columns. Overlaps are flagged, not rejected. Items can be added (they start hidden), filtered by stage and deleted after a confirmation.
+- **Projects**: review and approve submissions, edit or delete them, open and close submissions, CSV export, and the purge of contact emails.
+
+## 🛠️ Builder projects
+
+Attendees of the Builders track submit a project at `/submit` (name, title, short description, screenshot, GitHub repository, live demo link, email, plus the event code). Approved projects are listed at `/projects`, each with a QR code that opens its live demo.
+
+- **Open it:** set `SUBMIT_CODE`, then switch *Accept submissions* on in `/admin/projects` (it starts closed). Announce the code at the venue; switch it off at the deadline.
+- **Generate the code:** attendees type it, so it is random but easy to read out. This prints one like `k7m2p-x9qwa` (10 characters, no look-alikes such as `0`/`o` or `1`/`l`; the server ignores letter case and spaces):
+
+  ```bash
+  node -e "const a='abcdefghjkmnpqrstuvwxyz23456789',b=require('crypto').randomBytes(10);console.log([...b].map(x=>a[x%a.length]).join('').replace(/(.{5})/,'\$1-'))"
+  ```
+
+  Put it in `.env.local` and in the Vercel environment variables, then redeploy (a new value is only picked up by the next deployment). Never commit it.
+- **Review:** a submission is hidden until an organizer approves it (open both links first). The attendee gets a private edit link; an edit sends a live project back to review.
+- **Scoring:** *Export CSV* in `/admin/projects` gives title, builder, email and links for the rubric.
+- **Emails:** only organizers see them, they are not part of any public output, and the notice on the form promises deletion 30 days after the event (by **4 January 2027**): use *Delete all emails* in `/admin/projects`.
+- **Abuse:** there is no rate limiter in the code. Add a Vercel Firewall rate-limit rule for `/submit`, and the submissions are capped at 200.
 
 ## 🔌 Public API
 

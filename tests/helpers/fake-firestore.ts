@@ -107,6 +107,7 @@ export class FakeFirestore {
             create: (ref: Ref, data: Data) => void pending.push(() => ref.create(data)),
             update: (ref: Ref, data: Data) => void pending.push(() => ref.update(data)),
             set: (ref: Ref, data: Data, options?: { merge?: boolean }) => void pending.push(() => ref.set(data, options)),
+            delete: (ref: Ref) => void pending.push(() => ref.delete()),
             // Writes apply in order when committed; nothing is written before that.
             commit: async () => {
                 for (const run of pending) await run();
