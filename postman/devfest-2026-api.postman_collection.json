@@ -36,7 +36,7 @@
                   "pm.test('CORS is open to any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));",
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('Content-Type is JSON', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json/));",
-                  "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'presenters'];",
+                  "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'guidedStarts', 'presenters'];",
                   "const checkSession = (s) => {",
                   "    pm.expect(s).to.have.all.keys(SESSION_KEYS);",
                   "    pm.expect(s.id).to.match(/^ses-[0-9a-f]{12}$/);",
@@ -134,7 +134,7 @@
                   "value": "public, s-maxage=60, stale-while-revalidate=300"
                 }
               ],
-              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Croatia 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": [\n    {\n      \"id\": \"ses-3fa9c27b01de\",\n      \"type\": \"talk\",\n      \"title\": \"Gemini in production: what nobody told us\",\n      \"description\": \"Lessons from our first year running Gemini in production.\",\n      \"room\": \"Talks\",\n      \"startTime\": \"2026-12-05T10:15:00+01:00\",\n      \"endTime\": \"2026-12-05T10:45:00+01:00\",\n      \"presenters\": [\n        {\n          \"name\": \"Ana Anić\",\n          \"company\": \"Firma d.o.o.\",\n          \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n        }\n      ]\n    }\n  ]\n}"
+              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Croatia 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": [\n    {\n      \"id\": \"ses-3fa9c27b01de\",\n      \"type\": \"talk\",\n      \"title\": \"Gemini in production: what nobody told us\",\n      \"description\": \"Lessons from our first year running Gemini in production.\",\n      \"room\": \"Talks\",\n      \"startTime\": \"2026-12-05T10:15:00+01:00\",\n      \"endTime\": \"2026-12-05T10:45:00+01:00\",\n      \"guidedStarts\": [],\n      \"presenters\": [\n        {\n          \"name\": \"Ana Anić\",\n          \"company\": \"Firma d.o.o.\",\n          \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n        }\n      ]\n    }\n  ]\n}"
             },
             {
               "name": "200 OK · ?type=workshop with none published",
@@ -260,7 +260,7 @@
                   "const requestedId = pm.request.url.getPath().split('/').filter(Boolean).pop();\nif (!/^ses-/.test(requestedId)) { pm.test('id is set: no session is published yet, so there is nothing to fetch', () => pm.expect.fail('empty id: /api/sessions/ redirects to the list')); return; }",
                   "pm.test('CORS is open to any origin', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.eql('*'));",
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'presenters'];",
+                  "const SESSION_KEYS = ['id', 'type', 'title', 'description', 'room', 'startTime', 'endTime', 'guidedStarts', 'presenters'];",
                   "const checkSession = (s) => {",
                   "    pm.expect(s).to.have.all.keys(SESSION_KEYS);",
                   "    pm.expect(s.id).to.match(/^ses-[0-9a-f]{12}$/);",
@@ -350,7 +350,7 @@
                   "value": "public, s-maxage=60, stale-while-revalidate=300"
                 }
               ],
-              "body": "{\n  \"id\": \"ses-3fa9c27b01de\",\n  \"type\": \"talk\",\n  \"title\": \"Gemini in production: what nobody told us\",\n  \"description\": \"Lessons from our first year running Gemini in production.\",\n  \"room\": \"Talks\",\n  \"startTime\": \"2026-12-05T10:15:00+01:00\",\n  \"endTime\": \"2026-12-05T10:45:00+01:00\",\n  \"presenters\": [\n    {\n      \"name\": \"Ana Anić\",\n      \"company\": \"Firma d.o.o.\",\n      \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n    }\n  ]\n}"
+              "body": "{\n  \"id\": \"ses-3fa9c27b01de\",\n  \"type\": \"talk\",\n  \"title\": \"Gemini in production: what nobody told us\",\n  \"description\": \"Lessons from our first year running Gemini in production.\",\n  \"room\": \"Talks\",\n  \"startTime\": \"2026-12-05T10:15:00+01:00\",\n  \"endTime\": \"2026-12-05T10:45:00+01:00\",\n  \"guidedStarts\": [],\n  \"presenters\": [\n    {\n      \"name\": \"Ana Anić\",\n      \"company\": \"Firma d.o.o.\",\n      \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n    }\n  ]\n}"
             },
             {
               "name": "404 Not Found",

@@ -118,6 +118,7 @@ Base URL `siteConfig.url` (`https://www.devfesthr.com`; also used for photo URLs
 | `title`, `description` | the item's own text, else the linked speaker's talk title and description (`''` when there is none) |
 | `room` | the item's stage (column) name from `/admin/agenda` |
 | `startTime`, `endTime` | the item's times |
+| `guidedStarts` | the item's guided start times in order (ISO 8601 with offset), for a session people can join at several points and stay in until `endTime` (a workshop with a guided start at each talk slot). Always a list, empty when there is a single start. Set in `/admin/agenda` |
 | `presenters` | the item's presenter: a speaker record gives name, company and photo, a free-text name gives only the name (`company` and `photoUrl` are `null`) |
 
 ### Visibility rules

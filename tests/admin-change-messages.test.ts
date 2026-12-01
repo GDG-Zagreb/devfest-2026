@@ -26,6 +26,7 @@ const item = (overrides: Partial<AdminTimetableItem> = {}): AdminTimetableItem =
     startTime: '2026-12-05T10:15:00+01:00',
     endTime: '2026-12-05T10:45:00+01:00',
     title: 'Opening talk',
+    guidedStarts: [],
     isPublishable: false,
     outcome: 'omitted',
     presenter: 'none',

@@ -202,6 +202,51 @@ describe('validateTimetableRecord', () => {
     });
 });
 
+describe('guided starts', () => {
+    const base = { ...itemDoc({ startTime: '2026-12-05T11:30:00+01:00', endTime: '2026-12-05T13:00:00+01:00' }) } as Record<string, unknown>;
+    const starts = ['2026-12-05T11:30:00+01:00', '2026-12-05T12:00:00+01:00', '2026-12-05T12:30:00+01:00'];
+
+    it('are valid inside the item, with the first at the item start', () => {
+        expect(validateTimetableRecord({ ...base, guidedStarts: starts })).toEqual([]);
+        expect(validateTimetableRecord({ ...base, guidedStarts: [] })).toEqual([]);
+    });
+
+    it('may be left out entirely', () => {
+        expect(validateTimetableRecord(base)).toEqual([]);
+    });
+
+    it('must fall between the start and the end (the end itself is not a start)', () => {
+        expect(validateTimetableRecord({ ...base, guidedStarts: ['2026-12-05T11:00:00+01:00'] })).toContain('guidedStarts must fall between startTime and endTime');
+        expect(validateTimetableRecord({ ...base, guidedStarts: ['2026-12-05T13:00:00+01:00'] })).toContain('guidedStarts must fall between startTime and endTime');
+    });
+
+    it('must be real times with an offset, in a list, without repeats, and not too many', () => {
+        for (const bad of ['11:30', 'x', 5, null, { 0: 'a' }]) {
+            expect(validateTimetableRecord({ ...base, guidedStarts: bad }).join(), String(bad)).toMatch(/guidedStarts must be a list/);
+        }
+        expect(validateTimetableRecord({ ...base, guidedStarts: ['2026-12-05T11:30:00', '2026-12-05T12:00:00+01:00'] }).join()).toMatch(/guidedStarts must be a list/);
+        expect(validateTimetableRecord({ ...base, guidedStarts: [starts[0], starts[0]] })).toContain('guidedStarts must not repeat a time');
+        const seven = Array.from({ length: 7 }, (_, i) => `2026-12-05T11:${String(30 + i).padStart(2, '0')}:00+01:00`);
+        expect(validateTimetableRecord({ ...base, guidedStarts: seven }).join()).toMatch(/up to 6 times/);
+    });
+
+    it('show on a shown item in time order, and never on a "To be announced" slot', () => {
+        const record = item({ guidedStarts: [starts[1], starts[0]], startTime: starts[0], endTime: '2026-12-05T13:00:00+01:00' });
+        const [shown] = buildPublicTimetable([record], speakerData([speaker()]), NOW);
+        expect(shown.guidedStarts).toEqual([starts[0], starts[1]]);
+
+        const [tba] = buildPublicTimetable([record], speakerData([speaker({ isPublishable: false })]), NOW);
+        expect(tba).toMatchObject({ tba: true, title: 'To be announced' });
+        expect(JSON.stringify(tba)).not.toContain('guidedStarts');
+        expect(tba).not.toHaveProperty('guidedStarts');
+    });
+
+    it('are left off an item without any', () => {
+        const [shown] = buildPublicTimetable([item()], speakerData([speaker()]), NOW);
+        expect(shown.guidedStarts).toBeUndefined();
+    });
+});
+
 describe('parseStageNames', () => {
     it('falls back to the defaults for missing or malformed values', () => {
         for (const value of [undefined, null, 'x', 5, []]) expect(parseStageNames(value)).toEqual(DEFAULT_STAGE_NAMES);

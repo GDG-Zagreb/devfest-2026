@@ -2,7 +2,7 @@ import { unstable_cache } from 'next/cache';
 
 import timetableData from '@/json/timetable.json';
 import { getDb, isFirestoreConfigured, seedFallbackAllowed } from '@/lib/firebase-admin';
-import { DEFAULT_STAGE_NAMES, MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
+import { DEFAULT_STAGE_NAMES, MAX_GUIDED_STARTS, MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
 import type { SpeakerEntry } from '@/components/speakers/speaker-tile';
 import { getSpeakerData, isLive, OFFSET_TIME_PATTERN, toEntry, type SpeakerData, type SpeakerRecord } from '@/lib/speakers';
 
@@ -40,6 +40,11 @@ export type TimetableRecord = {
     description?: string;
     /** Display name of the presenter; matched case-insensitively against speaker records. */
     speakerName?: string;
+    /**
+     * For an item people can join at several points ("start at any of the three slots, stay as long as you like"):
+     * the times of the guided starts, ISO 8601 with an offset, each inside [startTime, endTime). Shown on the card.
+     */
+    guidedStarts?: string[];
     isPublishable: boolean;
     order?: number;
 };
@@ -53,6 +58,8 @@ export type PublicTimetableItem = {
     title: string;
     description?: string;
     presenter?: { name: string; role?: string };
+    /** Times of the guided starts, in order. Only set on a shown item (a "To be announced" slot never carries details). */
+    guidedStarts?: string[];
     /** Full public profile (photo, bio, talk) for the details modal. Only set when the item links to a live speaker. */
     speaker?: SpeakerEntry;
     /** True for a session slot whose content is not public yet. */
@@ -82,6 +89,21 @@ export function validateTimetableRecord(data: Record<string, unknown>): string[]
         return valid ? Date.parse(value as string) : NaN;
     });
     if (times.every((time) => !Number.isNaN(time)) && times[1] <= times[0]) problems.push('endTime must be after startTime');
+
+    if (data.guidedStarts !== undefined) {
+        const list = data.guidedStarts;
+        const parsed = Array.isArray(list)
+            ? list.map((value) => (typeof value === 'string' && OFFSET_TIME_PATTERN.test(value) ? Date.parse(value) : NaN))
+            : [];
+        if (!Array.isArray(list) || list.length > MAX_GUIDED_STARTS || parsed.some((time) => Number.isNaN(time))) {
+            problems.push(`guidedStarts must be a list of up to ${MAX_GUIDED_STARTS} times (ISO 8601 with an offset)`);
+        } else {
+            if (new Set(parsed).size !== parsed.length) problems.push('guidedStarts must not repeat a time');
+            if (times.every((time) => !Number.isNaN(time)) && parsed.some((time) => time < times[0] || time >= times[1])) {
+                problems.push('guidedStarts must fall between startTime and endTime');
+            }
+        }
+    }
 
     return problems;
 }
@@ -183,6 +205,11 @@ export function speakerLookup(data: SpeakerData) {
     };
 }
 
+/** The guided starts in time order, or undefined when there are none. */
+export function sortedStarts(starts: string[] | undefined): string[] | undefined {
+    return starts && starts.length > 0 ? [...starts].sort((a, b) => Date.parse(a) - Date.parse(b)) : undefined;
+}
+
 /** Pure core of getPublicTimetable(), exported for tests. See the embargo note at the top of this file. */
 export function buildPublicTimetable(
     records: TimetableRecord[],
@@ -205,6 +232,7 @@ export function buildPublicTimetable(
                 presenter: record.speakerName
                     ? { name: speaker?.speakerName ?? record.speakerName, role: speaker?.speakerInfo }
                     : undefined,
+                guidedStarts: sortedStarts(record.guidedStarts),
                 // `speaker` exists only here, so a hidden or unpublished speaker never reaches the page.
                 speaker: speaker ? toEntry(speaker) : undefined,
                 tba: false,

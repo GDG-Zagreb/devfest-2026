@@ -226,6 +226,71 @@ const NEW_ITEM = {
     title: 'Coffee',
 } as const;
 
+describe('guided starts in the admin', () => {
+    beforeEach(seedBasics);
+
+    const T = (clock: string) => `2026-12-05T${clock}:00+01:00`;
+    const workshop = 'ses-000000000002'; // seedBasics: Workshops, 10:15-10:45
+    const longWorkshop = async () => {
+        await updateTimetableItem(ADMIN_TOKEN, workshop, { startTime: T('11:30'), endTime: T('13:00') });
+    };
+
+    it('lists an item without starts as an empty list', async () => {
+        expect(data(await listTimetable(ADMIN_TOKEN)).items.find((i) => i.id === workshop)?.guidedStarts).toEqual([]);
+    });
+
+    it('saves the starts in time order and returns them, and expires the cache and the page', async () => {
+        await longWorkshop();
+        vi.mocked(updateTag).mockClear();
+        const result = await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [T('12:30'), T('11:30'), T('12:00')] });
+        expect(data(result).items.find((i) => i.id === workshop)?.guidedStarts).toEqual([T('11:30'), T('12:00'), T('12:30')]);
+        expect(db.read('timetable', workshop)?.guidedStarts).toEqual([T('11:30'), T('12:00'), T('12:30')]);
+        expect(updateTag).toHaveBeenCalledWith('timetable');
+        expect(revalidatePath).toHaveBeenCalledWith('/agenda');
+    });
+
+    it('clears them with an empty list or null (the field is removed)', async () => {
+        await longWorkshop();
+        await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [T('11:30')] });
+        await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [] });
+        expect(db.read('timetable', workshop)).not.toHaveProperty('guidedStarts');
+        await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [T('12:00')] });
+        await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: null });
+        expect(db.read('timetable', workshop)).not.toHaveProperty('guidedStarts');
+    });
+
+    it('refuses starts outside the item, repeats, bad times, non-lists and too many, with readable messages, writing nothing', async () => {
+        await longWorkshop();
+        const before = db.writes.length;
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [T('11:00')] })).toEqual({ ok: false, error: 'Guided starts must fall between start time and end time.' });
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [T('13:00')] })).toMatchObject({ ok: false });
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [T('12:00'), T('12:00')] })).toEqual({ ok: false, error: 'Guided starts must not repeat a time.' });
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: ['noon'] })).toMatchObject({ ok: false });
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: 'x' as never })).toEqual({ ok: false, error: 'Guided starts must be a list of times.' });
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [5] as never })).toEqual({ ok: false, error: 'Guided starts must be a list of times.' });
+        const seven = ['11:30', '11:35', '11:40', '11:45', '11:50', '11:55', '12:00'].map(T);
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: seven })).toEqual({ ok: false, error: 'An item can have at most 6 guided starts.' });
+        expect(db.writes.length).toBe(before);
+    });
+
+    it('refuses to move the item so that its starts fall outside it, until they are changed too', async () => {
+        await longWorkshop();
+        await updateTimetableItem(ADMIN_TOKEN, workshop, { guidedStarts: [T('11:30'), T('12:30')] });
+        expect(await updateTimetableItem(ADMIN_TOKEN, workshop, { endTime: T('12:00') })).toEqual({ ok: false, error: 'Guided starts must fall between start time and end time.' });
+        expect((await updateTimetableItem(ADMIN_TOKEN, workshop, { endTime: T('12:00'), guidedStarts: [T('11:30')] })).ok).toBe(true);
+    });
+
+    it('can be set when an item is created, and is validated like an update', async () => {
+        const result = await createTimetableItem(ADMIN_TOKEN, { kind: 'session', track: 'workshops', startTime: T('14:00'), endTime: T('15:00'), title: 'Open lab', guidedStarts: [T('14:30'), T('14:00')] });
+        if (!result.ok) throw new Error(result.error);
+        expect(db.read('timetable', result.data.id)?.guidedStarts).toEqual([T('14:00'), T('14:30')]);
+        expect(await createTimetableItem(ADMIN_TOKEN, { kind: 'session', track: 'workshops', startTime: T('14:00'), endTime: T('15:00'), title: 'Open lab', guidedStarts: [T('16:00')] })).toMatchObject({ ok: false });
+        // none given: nothing stored
+        const plain = await createTimetableItem(ADMIN_TOKEN, { kind: 'session', track: 'workshops', startTime: T('14:00'), endTime: T('15:00'), title: 'Plain' });
+        expect(plain.ok && db.read('timetable', plain.data.id)).not.toHaveProperty('guidedStarts');
+    });
+});
+
 describe('createTimetableItem', () => {
     beforeEach(seedBasics);
 

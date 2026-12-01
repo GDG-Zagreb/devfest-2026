@@ -80,6 +80,11 @@
       "endTime": "2026-12-05T13:00:00+01:00",
       "title": "City Rush: Deploy a Cloud Run Taxi and Race the Room",
       "speakerName": "Jasper",
+      "guidedStarts": [
+        "2026-12-05T11:30:00+01:00",
+        "2026-12-05T12:00:00+01:00",
+        "2026-12-05T12:30:00+01:00"
+      ],
       "isPublishable": false
     },
     {

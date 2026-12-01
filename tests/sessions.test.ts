@@ -24,8 +24,22 @@ describe('buildPublishedSessions: what appears', () => {
             room: 'Talks',
             startTime: '2026-12-05T10:15:00+01:00',
             endTime: '2026-12-05T10:45:00+01:00',
+            guidedStarts: [],
             presenters: [{ name: 'Ada Lovelace', company: 'Engine Co.', photoUrl: expect.stringMatching(/^https?:\/\/.+\/speaker-photos\/2026\/ada\.jpg$/) }],
         });
+    });
+
+    it('exposes the guided starts of a session people can join at several points, in time order (always a list)', () => {
+        const starts = ['2026-12-05T10:30:00+01:00', '2026-12-05T10:15:00+01:00', '2026-12-05T10:30:00+01:00'.replace('30:00', '40:00')];
+        const [session] = build([record({ guidedStarts: starts })]);
+        expect(session.guidedStarts).toEqual(['2026-12-05T10:15:00+01:00', '2026-12-05T10:30:00+01:00', '2026-12-05T10:40:00+01:00']);
+        expect(build([record()])[0].guidedStarts).toEqual([]);
+        expect(build([record({ guidedStarts: [] })])[0].guidedStarts).toEqual([]);
+    });
+
+    it('never exposes the guided starts of a session that is not shown', () => {
+        const hidden = build([record({ guidedStarts: ['2026-12-05T10:15:00+01:00'] })], speakerData([speaker({ isPublishable: false })]));
+        expect(hidden).toEqual([]);
     });
 
     it('uses the stage name as the room, so renaming a stage in /admin renames it here', () => {

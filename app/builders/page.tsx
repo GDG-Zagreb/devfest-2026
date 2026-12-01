@@ -20,6 +20,7 @@ const talk = `{
   "room": "Talks",
   "startTime": "2026-12-05T10:00:00+01:00",
   "endTime": "2026-12-05T10:40:00+01:00",
+  "guidedStarts": [],
   "presenters": [
     {
       "name": "Ana Anić",
@@ -37,6 +38,7 @@ const workshop = `{
   "room": "Workshops",
   "startTime": "2026-12-05T10:00:00+01:00",
   "endTime": "2026-12-05T12:00:00+01:00",
+  "guidedStarts": ["2026-12-05T10:00:00+01:00", "2026-12-05T11:00:00+01:00"],
   "presenters": [
     { "name": "Ivana Horvat", "company": "Cloud Studio", "photoUrl": null },
     { "name": "Petar Kovač", "company": "Cloud Studio", "photoUrl": null }
@@ -87,6 +89,7 @@ const fields: Array<[string, string, string]> = [
     ['room', 'string', 'Stage the session is on (for example Talks or Workshops)'],
     ['startTime', 'string', 'Start time, ISO 8601 with offset'],
     ['endTime', 'string', 'End time, ISO 8601 with offset'],
+    ['guidedStarts', 'string[]', 'Times people can start at (ISO 8601 with offset), for sessions you can join at several points and stay in until endTime. Empty when there is a single start'],
     ['presenters', 'array', 'Always a list, even with a single presenter'],
     ['presenters[].name', 'string', "Presenter's full name"],
     ['presenters[].company', 'string | null', 'Company, or null'],

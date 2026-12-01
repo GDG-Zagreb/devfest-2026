@@ -6,12 +6,13 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { AdminError, guard, type ActionResult } from '@/lib/admin-auth';
 import { getDb } from '@/lib/firebase-admin';
 import { newSessionId } from '@/lib/ids';
-import { MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
+import { MAX_GUIDED_STARTS, MAX_STAGE_NAME, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
 import { buildSpeakerData, isLive } from '@/lib/speakers';
 import {
     ITEM_KINDS,
     itemOutcome,
     parseStageNames,
+    sortedStarts,
     speakerLookup,
     TIMETABLE_CACHE_TAG,
     validateTimetableRecord,
@@ -35,6 +36,8 @@ export type AdminTimetableItem = {
     title?: string;
     description?: string;
     speakerName?: string;
+    /** Times of the guided starts (ISO 8601 with offset), in order. Empty when the item has a single start. */
+    guidedStarts: string[];
     isPublishable: boolean;
     /** What visitors get for this item right now. */
     outcome: ItemOutcome;
@@ -62,6 +65,8 @@ export type TimetablePatch = {
     title?: string | null;
     description?: string | null;
     speakerName?: string | null;
+    /** The times visitors can start at (ISO 8601 with offset). Empty or null clears them. */
+    guidedStarts?: string[] | null;
 };
 
 /** What the admin sends to create an item. It always starts hidden, so nothing is public before it is switched on. */
@@ -74,6 +79,7 @@ export type NewTimetableItem = {
     title?: string;
     description?: string;
     speakerName?: string;
+    guidedStarts?: string[];
 };
 
 const TRACK_RANK: Record<string, number> = { all: 0, talks: 1, workshops: 2, builders: 3 };
@@ -130,6 +136,7 @@ async function loadAdminData(now: Date = new Date()): Promise<TimetableAdminData
                 title: str(record.title),
                 description: str(record.description),
                 speakerName: str(record.speakerName),
+                guidedStarts: sortedStarts(record.guidedStarts) ?? [],
                 isPublishable: record.isPublishable,
                 outcome: itemOutcome(record, speaker, now, unverifiable),
                 presenter,
@@ -155,6 +162,7 @@ function friendly(problem: string): string {
     const text = problem
         .replace(/startTime/g, 'start time')
         .replace(/endTime/g, 'end time')
+        .replace(/guidedStarts/g, 'guided starts')
         .replace(/ISO 8601 with an offset, e\.g\. \S+/, 'a valid time');
     return text.charAt(0).toUpperCase() + text.slice(1) + '.';
 }
@@ -167,6 +175,18 @@ function optionalText(value: unknown, label: string, max: number): string | null
     const trimmed = value.trim();
     if (trimmed.length > max) throw new AdminError(`${label} is too long (max ${max} characters).`);
     return trimmed === '' ? null : trimmed;
+}
+
+/**
+ * Guided starts from the admin: undefined when not sent, null to clear (also an empty list), else the times in order.
+ * Whether they are valid times inside the item is checked with the rest of the record.
+ */
+function cleanStarts(value: unknown): string[] | null | undefined {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) throw new AdminError('Guided starts must be a list of times.');
+    if (value.length > MAX_GUIDED_STARTS) throw new AdminError(`An item can have at most ${MAX_GUIDED_STARTS} guided starts.`);
+    return value.length === 0 ? null : [...value].sort((a, b) => Date.parse(a) - Date.parse(b));
 }
 
 /**
@@ -183,7 +203,7 @@ export async function updateTimetableItem(
         if (typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id)) throw new AdminError('Invalid item.');
         if (typeof patch !== 'object' || patch === null) throw new AdminError('Invalid change.');
 
-        const allowed = ['isPublishable', 'track', 'startTime', 'endTime', 'title', 'description', 'speakerName'];
+        const allowed = ['isPublishable', 'track', 'startTime', 'endTime', 'title', 'description', 'speakerName', 'guidedStarts'];
         const unknownKey = Object.keys(patch).find((key) => !allowed.includes(key));
         if (unknownKey) throw new AdminError(`Cannot change "${unknownKey}".`);
 
@@ -194,7 +214,7 @@ export async function updateTimetableItem(
             if (patch[key] !== undefined && typeof patch[key] !== 'string') throw new AdminError(`${key} must be a time.`);
         }
 
-        const changes: Record<string, string | boolean | null> = {};
+        const changes: Record<string, string | boolean | string[] | null> = {};
         if (patch.isPublishable !== undefined) changes.isPublishable = patch.isPublishable;
         if (patch.track !== undefined) {
             if (typeof patch.track !== 'string' || !['all', ...STAGE_TRACKS].includes(patch.track)) throw new AdminError('Choose a stage.');
@@ -208,6 +228,8 @@ export async function updateTimetableItem(
         if (title !== undefined) changes.title = title;
         if (description !== undefined) changes.description = description;
         if (speakerName !== undefined) changes.speakerName = speakerName;
+        const guidedStarts = cleanStarts(patch.guidedStarts);
+        if (guidedStarts !== undefined) changes.guidedStarts = guidedStarts;
         if (Object.keys(changes).length === 0) throw new AdminError('Nothing to change.');
 
         const ref = getDb().collection('timetable').doc(id);
@@ -249,7 +271,7 @@ export async function createTimetableItem(idToken: string, input: NewTimetableIt
     return guard(idToken, async () => {
         if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new AdminError('Invalid item.');
 
-        const allowed = ['kind', 'track', 'startTime', 'endTime', 'title', 'description', 'speakerName'];
+        const allowed = ['kind', 'track', 'startTime', 'endTime', 'title', 'description', 'speakerName', 'guidedStarts'];
         const unknownKey = Object.keys(input).find((key) => !allowed.includes(key));
         if (unknownKey) throw new AdminError(`Cannot set "${unknownKey}".`);
 
@@ -273,6 +295,8 @@ export async function createTimetableItem(idToken: string, input: NewTimetableIt
         if (title) record.title = title;
         if (description) record.description = description;
         if (speakerName) record.speakerName = speakerName;
+        const guidedStarts = cleanStarts(input.guidedStarts);
+        if (guidedStarts) record.guidedStarts = guidedStarts;
 
         const problems = validateTimetableRecord(record);
         if (problems.length > 0) throw new AdminError(friendly(problems[0]));

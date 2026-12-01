@@ -17,3 +17,6 @@ export const MAX_STAGE_NAME = 60;
 
 /** The one day of the conference (Zagreb time). New agenda items are created on this day. */
 export const CONFERENCE_DATE = '2026-12-05';
+
+/** The most guided starts one agenda item can have (a workshop people can join at several slots). */
+export const MAX_GUIDED_STARTS = 6;

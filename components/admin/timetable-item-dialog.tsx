@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { CircleAlert, X } from 'lucide-react';
 
 import type { AdminTimetableItem, NewTimetableItem, TimetablePatch } from '@/app/admin/timetable-actions';
 import type { ItemKind, Track } from '@/lib/timetable';
-import { CONFERENCE_DATE, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
+import { CONFERENCE_DATE, MAX_GUIDED_STARTS, STAGE_TRACKS, type StageNames } from '@/lib/timetable-constants';
+import { guidedStartProblems } from '@/lib/timetable-grid';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
@@ -45,6 +47,14 @@ export function TimetableItemDialog({ target, ...rest }: Props) {
 
 const OTHER = '__other__';
 
+/** "11:30" + 30 minutes = "12:00" (wraps at midnight; an item never runs that late). */
+function addMinutes(clock: string, minutes: number): string {
+    const [hours, mins] = clock.split(':').map(Number);
+    if (Number.isNaN(hours) || Number.isNaN(mins)) return '';
+    const total = (((hours * 60 + mins + minutes) % (24 * 60)) + 24 * 60) % (24 * 60);
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omit<Props, 'target'> & { item: AdminTimetableItem | null }) {
     // The conference is one day, so only the clock time is editable; the date stays as it is.
     const startLocal = item ? isoToZagrebLocal(item.startTime) : `${CONFERENCE_DATE}T10:00`;
@@ -56,12 +66,24 @@ function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omi
     const [description, setDescription] = useState(item?.description ?? '');
     const [track, setTrack] = useState<Track>(item?.track ?? 'talks');
     const [speakerName, setSpeakerName] = useState(item?.speakerName ?? '');
+    // Guided starts are edited as clock times (the day is the item's), like the start and end above.
+    const [starts, setStarts] = useState<string[]>((item?.guidedStarts ?? []).map((iso) => isoToZagrebLocal(iso).slice(11)));
     // A presenter with no speaker record (e.g. only a first name) is edited as free text.
     const knownPresenter = speakers.some((speaker) => speaker.name.toLowerCase() === speakerName.toLowerCase());
     const [custom, setCustom] = useState(Boolean(item?.speakerName) && !knownPresenter);
     const presenterSelect = custom ? OTHER : speakers.find((speaker) => speaker.name.toLowerCase() === speakerName.toLowerCase())?.name ?? '';
     const [error, setError] = useState<string | null>(null);
+    // Set when saving was refused because of the guided starts; the summary below then lasts only while a start is wrong.
+    const [triedToSave, setTriedToSave] = useState(false);
     const [saving, setSaving] = useState(false);
+
+    // Checked against the start and end as typed in this form, so changing them re-checks the starts straight away.
+    const startProblems = guidedStartProblems(starts, start, end);
+    // The first start defaults to the item's start, each next one to half an hour after the last; empty when that would
+    // fall outside the item, in which case there is no room for another default start.
+    const nextStart = starts.length === 0 ? start : addMinutes(starts[starts.length - 1] || start, 30);
+    const shownError = triedToSave && startProblems.some(Boolean) ? 'Fix the guided starts marked in red.' : error;
+    const nextStartFits = Boolean(nextStart) && Boolean(start) && Boolean(end) && nextStart >= start && nextStart < end;
 
     const save = async () => {
         const startTime = zagrebLocalToIso(`${startLocal.slice(0, 10)}T${start}`);
@@ -70,6 +92,21 @@ function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omi
             setError('Enter a start and an end time.');
             return;
         }
+
+        if (startProblems.some(Boolean)) {
+            setError(null);
+            setTriedToSave(true);
+            return;
+        }
+
+        // Empty rows are ignored; the rest must be real times (the server checks they fall inside the item).
+        const typedStarts = starts.filter((value) => value !== '');
+        const startIsos = typedStarts.map((value) => zagrebLocalToIso(`${startLocal.slice(0, 10)}T${value}`));
+        if (startIsos.some((value) => value === null)) {
+            setError('Enter every guided start as a time.');
+            return;
+        }
+        const guidedStarts = (startIsos as string[]).sort((a, b) => Date.parse(a) - Date.parse(b));
 
         if (!item) {
             setSaving(true);
@@ -82,6 +119,7 @@ function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omi
                 ...(title.trim() && { title }),
                 ...(description.trim() && { description }),
                 ...(speakerName.trim() && { speakerName }),
+                ...(guidedStarts.length > 0 && { guidedStarts }),
             });
             setSaving(false);
             if (message) setError(message);
@@ -97,6 +135,7 @@ function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omi
         if (title.trim() !== (item.title ?? '')) patch.title = title;
         if (description.trim() !== (item.description ?? '')) patch.description = description;
         if (speakerName.trim() !== (item.speakerName ?? '')) patch.speakerName = speakerName;
+        if (JSON.stringify(guidedStarts) !== JSON.stringify(item.guidedStarts)) patch.guidedStarts = guidedStarts;
         if (Object.keys(patch).length === 0) {
             onClose();
             return;
@@ -113,6 +152,9 @@ function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omi
     return (
         <form
             className='space-y-5'
+            // Problems are shown by the form itself, next to the field and in the page's own style, not as the browser's
+            // validation bubble (which the min and max of the guided starts would otherwise trigger).
+            noValidate
             onSubmit={(event) => {
                 event.preventDefault();
                 void save();
@@ -165,6 +207,57 @@ function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omi
                     <input type='time' className={inputClass} value={end} onChange={(event) => setEnd(event.target.value)} required />
                 </label>
             </div>
+
+            <fieldset className='space-y-2'>
+                <legend className='text-sm font-medium'>Guided starts</legend>
+                <p className='text-xs text-muted-foreground'>
+                    Optional. For a session people can join at several points (for example a workshop with a guided start at each talk
+                    slot): add the times. They show as markers on the card, and visitors can stay until the end time.
+                </p>
+                {starts.map((value, index) => (
+                    <div key={index}>
+                        <div className='flex items-center gap-2'>
+                            <input
+                                type='time'
+                                className={cn(inputClass, 'w-36', startProblems[index] && 'border-destructive bg-destructive/5 ring-1 ring-destructive/40 focus-visible:border-destructive focus-visible:ring-destructive/40')}
+                                value={value}
+                                // The picker offers only times inside the item: from its start up to the minute before its end.
+                                min={start || undefined}
+                                max={end ? addMinutes(end, -1) : undefined}
+                                aria-label={`Guided start ${index + 1}`}
+                                aria-invalid={Boolean(startProblems[index])}
+                                aria-describedby={startProblems[index] ? `guided-start-${index}-problem` : undefined}
+                                onChange={(event) => setStarts((current) => current.map((entry, at) => (at === index ? event.target.value : entry)))}
+                            />
+                            <Button
+                                type='button'
+                                variant='outline'
+                                size='icon'
+                                aria-label={`Remove guided start ${index + 1}`}
+                                onClick={() => setStarts((current) => current.filter((_, at) => at !== index))}
+                            >
+                                <X className='h-4 w-4' aria-hidden />
+                            </Button>
+                        </div>
+                        {startProblems[index] && (
+                            <p id={`guided-start-${index}-problem`} className='mt-1.5 flex items-start gap-1.5 text-sm font-medium text-destructive'>
+                                <CircleAlert className='mt-0.5 h-4 w-4 shrink-0' aria-hidden />
+                                {startProblems[index]}
+                            </p>
+                        )}
+                    </div>
+                ))}
+                <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    disabled={starts.length >= MAX_GUIDED_STARTS || !nextStartFits}
+                    title={starts.length < MAX_GUIDED_STARTS && !nextStartFits ? 'There is no room left before the end time.' : undefined}
+                    onClick={() => setStarts((current) => [...current, nextStart])}
+                >
+                    Add a start
+                </Button>
+            </fieldset>
 
             <label className='block text-sm font-medium'>
                 <span className='mb-1.5 block'>Title</span>
@@ -231,9 +324,9 @@ function ItemForm({ item, stageNames, speakers, onClose, onSave, onCreate }: Omi
             </label>
 
             <div className='flex flex-wrap items-center justify-end gap-3'>
-                {error && (
+                {shownError && (
                     <p role='alert' className='mr-auto text-sm text-destructive'>
-                        {error}
+                        {shownError}
                     </p>
                 )}
                 <Button type='button' variant='outline' onClick={onClose}>

@@ -1,6 +1,6 @@
 import { siteConfig } from '@/config/site';
 import { getSpeakerData, type SpeakerData, type SpeakerRecord } from '@/lib/speakers';
-import { getStageNames, getTimetableRecords, itemOutcome, speakerLookup, type TimetableRecord } from '@/lib/timetable';
+import { getStageNames, getTimetableRecords, itemOutcome, sortedStarts, speakerLookup, type TimetableRecord } from '@/lib/timetable';
 import { CONFERENCE_DATE, type StageNames } from '@/lib/timetable-constants';
 
 /**
@@ -18,6 +18,8 @@ import { CONFERENCE_DATE, type StageNames } from '@/lib/timetable-constants';
  *  - type: from the linked speaker's type (Talk / Workshop / Pitch); without a speaker record from the stage
  *    (Workshops column = workshop, anything else = talk).
  *  - title / description: the item's own text, else the linked speaker's talk title / description.
+ *  - guidedStarts: for a session people can join at several points (a workshop with a guided start at each slot,
+ *    open end), the start times in order; always a list, empty when the session has a single start.
  *  - presenters: the item's presenter; a speaker record gives company and photo, a free-text name gives only the name.
  *  - Only published `session` items sitting in a stage column appear. A session whose speaker is not live (or whose
  *    speaker data could not be read) is hidden, not shown as "to be announced": the API has no placeholders.
@@ -46,6 +48,8 @@ export type Session = {
     room: string;
     startTime: string;
     endTime: string;
+    /** Times of the guided starts (ISO 8601 with offset), in order. Empty when there is just the one start. */
+    guidedStarts: string[];
     presenters: Presenter[];
 };
 
@@ -104,6 +108,7 @@ export function buildPublishedSessions(
             room: stageNames[record.track],
             startTime: record.startTime,
             endTime: record.endTime,
+            guidedStarts: sortedStarts(record.guidedStarts) ?? [],
             presenters: speaker ? [toPresenter(speaker)] : presenterName ? [{ name: presenterName, company: null, photoUrl: null }] : [],
         });
     }

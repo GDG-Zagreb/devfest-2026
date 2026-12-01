@@ -219,6 +219,7 @@ export function TimetableTable({ data, speakers, onUpdate, onUpdateStages, onCre
                                         <div className='text-xs text-muted-foreground'>
                                             {item.track === 'all' ? 'All tracks' : data.stageNames[item.track]}
                                             {item.title && item.speakerName ? ` · ${item.speakerName}` : ''}
+                                            {item.guidedStarts.length > 0 ? ` · ${item.guidedStarts.length} guided ${item.guidedStarts.length === 1 ? 'start' : 'starts'}` : ''}
                                         </div>
                                         {rowError?.id === item.id && (
                                             <p role='alert' className='mt-1 max-w-xs text-xs text-destructive'>

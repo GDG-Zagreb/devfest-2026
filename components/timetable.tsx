@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 
 import { accents, SpeakerDetails } from '@/components/speakers/speaker-tile';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import type { PublicTimetableItem, Track } from '@/lib/timetable';
+import { alignGuidedStarts } from '@/lib/timetable-grid';
 import type { StageNames } from '@/lib/timetable-constants';
 import { cn } from '@/lib/utils';
 import { formatZagrebClock } from '@/lib/zagreb-time';
@@ -95,7 +96,7 @@ function ItemCard({
     );
 }
 
-function ItemBody({ item }: { item: PublicTimetableItem }) {
+function ItemBody({ item, starts = false }: { item: PublicTimetableItem; /** Also list the guided starts (the mobile list, or a start that is not on the grid). */ starts?: boolean }) {
     const centered = item.kind === 'break' || (item.track === 'all' && item.kind === 'general');
 
     return (
@@ -108,7 +109,77 @@ function ItemBody({ item }: { item: PublicTimetableItem }) {
                 </p>
             )}
             {item.description && <p className='mt-1 text-xs text-muted-foreground'>{item.description}</p>}
+            {starts && <GuidedStartChips item={item} />}
         </div>
+    );
+}
+
+const stayText = (item: PublicTimetableItem) => `Stay as long as you like, until ${formatZagrebClock(item.endTime)}.`;
+
+/** The guided starts as a line of times, for places where they cannot sit beside the grid rows. */
+function GuidedStartChips({ item }: { item: PublicTimetableItem }) {
+    if (!item.guidedStarts?.length) return null;
+    return (
+        <div className='mt-2 space-y-1.5'>
+            <div className='flex flex-wrap items-center gap-1.5 text-xs'>
+                <span className='font-semibold'>Guided starts</span>
+                {item.guidedStarts.map((start) => (
+                    <span key={start} className='rounded-full border border-current/20 bg-background/60 px-2 py-0.5 font-medium tabular-nums'>
+                        {formatZagrebClock(start)}
+                    </span>
+                ))}
+            </div>
+            <p className='text-xs text-muted-foreground'>{stayText(item)}</p>
+        </div>
+    );
+}
+
+/**
+ * The card of an item people can join at several points, laid out on the grid's own rows (a CSS subgrid): every row
+ * starts with its "Guided start" marker, so each marker sits level with the slot it belongs to (the talk slot next to
+ * it), and a dashed line runs down to the end time with "stay as long as you like". The title and presenter sit under
+ * the first marker. The card stays one item, so there is still one session to rate.
+ */
+function GuidedRows({ item, rows, span }: { item: PublicTimetableItem; rows: number[]; span: number }) {
+    const firstMarker = Math.min(...rows);
+    return (
+        <>
+            {Array.from({ length: span }, (_, row) => {
+                const marker = rows.includes(row);
+                const last = row === span - 1;
+                const body = row === 0 ? <ItemBody item={item} /> : null;
+                return (
+                    <div key={row} className='relative flex min-w-0 flex-col' style={{ gridRow: row + 1 }}>
+                        {row >= firstMarker ? (
+                            // Everything of the rail lives in this box, so the dashed line sits beside the text, never through
+                            // it. It starts at the dot of the first start and runs to the bottom (-bottom-2 bridges the row gap).
+                            <div className='relative flex flex-1 flex-col'>
+                                <span
+                                    aria-hidden
+                                    className={cn('absolute left-[4px] w-px border-l border-dashed border-foreground/40', last ? 'bottom-4' : '-bottom-2')}
+                                    style={{ top: row === firstMarker ? '0.55rem' : 0 }}
+                                />
+                                {marker && (
+                                    <p className='relative pl-5 text-xs font-semibold'>
+                                        <span aria-hidden className='absolute left-0 top-[0.2rem] h-2.5 w-2.5 rounded-full border-2 border-foreground/70 bg-background' />
+                                        Guided start <span className='font-medium tabular-nums text-muted-foreground'>{formatZagrebClock(item.guidedStarts![rows.indexOf(row)])}</span>
+                                    </p>
+                                )}
+                                {body && <div className='mt-1.5 pl-5'>{body}</div>}
+                                {last && (
+                                    <p className='relative mt-auto pl-5 pt-2 text-xs text-muted-foreground'>
+                                        <ChevronDown aria-hidden className='absolute -left-px bottom-[0.1rem] h-3 w-3 text-foreground/50' />
+                                        {stayText(item)}
+                                    </p>
+                                )}
+                            </div>
+                        ) : (
+                            body
+                        )}
+                    </div>
+                );
+            })}
+        </>
     );
 }
 
@@ -159,18 +230,24 @@ export function Timetable({ items, stageNames }: { items: PublicTimetableItem[];
 
                 {items.map((item) => {
                     const column = TRACKS.indexOf(item.track as Exclude<Track, 'all'>);
+                    // Each guided start beside its slot when they all fall on the grid's rows; else a plain list of times.
+                    const guidedRows = alignGuidedStarts(item, points);
                     return (
                         <ItemCard
                             key={item.id}
                             item={item}
                             onOpen={setSelected}
-                            className={cn('rounded-xl border px-3 py-2.5', cardClass(item))}
+                            className={cn('rounded-xl border px-3 py-2.5', cardClass(item), guidedRows && 'grid grid-rows-subgrid')}
                             style={{
                                 gridColumn: item.track === 'all' ? '2 / 5' : column + 2,
                                 gridRow: `${rowOf(item.startTime) + 2} / ${rowOf(item.endTime) + 2}`,
                             }}
                         >
-                            <ItemBody item={item} />
+                            {guidedRows ? (
+                                <GuidedRows item={item} rows={guidedRows} span={rowOf(item.endTime) - rowOf(item.startTime)} />
+                            ) : (
+                                <ItemBody item={item} starts />
+                            )}
                         </ItemCard>
                     );
                 })}
@@ -195,7 +272,7 @@ export function Timetable({ items, stageNames }: { items: PublicTimetableItem[];
                                     </span>
                                 )}
                             </div>
-                            <ItemBody item={item} />
+                            <ItemBody item={item} starts />
                         </ItemCard>
                     </li>
                 ))}
