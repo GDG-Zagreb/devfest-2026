@@ -28,6 +28,7 @@ This is a **Next.js 16** website for the **DevFest Croatia 2026** conference org
 - **Custom Components**: Application-specific components in `/components/`
 - **Speakers**: `SpeakerTile`, `SpeakerDetails` (bio dialog) and `SpeakerPlaceholder` in `/components/speakers/`; `FeaturedSpeakers` (`featured-speakers.tsx`) renders the landing page spotlight
 - **Site Layout**: Header (`site-header.tsx`) and Footer (`site-footer.tsx`)
+- **Sponsors**: `components/sponsors.tsx` renders the landing page sponsor cards (logos in `public/sponsors/<year>/`, white cards in both themes so dark logos stay readable). The list is sorted alphabetically with `last: true` entries at the end (Ah-studio); a sponsor without `website` is shown but not clickable
 
 ### Data Management
 - **JSON Data**: Static data stored in `/json/` directory

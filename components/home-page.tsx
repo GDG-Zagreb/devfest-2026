@@ -8,7 +8,7 @@ import ImageMarquee from '@/components/image-marquee';
 // below with their ImageGallery equivalents.
 import PitchYourProject from '@/components/pitch-your-project';
 import PoweredBy from '@/components/powered-by';
-// import Sponsors from '@/components/sponsors'; // re-enable with the 2026 sponsors section
+import Sponsors from '@/components/sponsors';
 import CommunityPartners from '@/components/community-partners';
 // import { Button } from '@/components/ui/button'; // re-enable with the sponsorship packages button
 import DevFestLogo from '@/public/assets/DF26-Logo-Lockup-Primary_With Date.png';
@@ -404,9 +404,8 @@ const MainPage = ({ featuredSpeakers }: HomePageProps) => {
                 {/* Powered By Section */}
                 <PoweredBy />
 
-                {/* Hidden: shows the 2025 sponsors. Re-enable once 2026 sponsors are confirmed.
+                {/* 2026 sponsors: alphabetical, with Ah-studio last (see components/sponsors.tsx) */}
                 <Sponsors />
-                */}
 
                 {/* Community Partners Section */}
                 <CommunityPartners />
