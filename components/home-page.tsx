@@ -1,7 +1,7 @@
 'use client';
 
 import AgendaCallout from '@/components/agenda-callout';
-import BuildersTrack from '@/components/builders-track';
+import BuildersStage from '@/components/builders-stage';
 import ImageMarquee from '@/components/image-marquee';
 // Alternate gallery: `@/components/image-gallery` (enlarged in-place mosaic, Option A).
 // To swap back, replace the ImageMarquee import above and the <ImageMarquee /> render
@@ -212,10 +212,10 @@ const MainPage = ({ featuredSpeakers }: HomePageProps) => {
                             <div className='group rounded-2xl bg-white/60 dark:bg-gray-900/40 border border-accent-red/20 p-5 transition-colors hover:border-accent-red/50'>
                                 <Dumbbell className='w-7 h-7 text-accent-red mb-3' />
                                 <div className='text-3xl font-bold text-accent-red'>
-                                    Builders
+                                    Builder
                                 </div>
                                 <div className='text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider mt-1'>
-                                    Track
+                                    Stage
                                 </div>
                             </div>
 
@@ -269,8 +269,8 @@ const MainPage = ({ featuredSpeakers }: HomePageProps) => {
                 {/* Pitching */}
                 <PitchYourProject />
 
-                {/* Builders Track */}
-                <BuildersTrack />
+                {/* Builder Stage */}
+                <BuildersStage />
 
                 {/* Gallery Section — Option B (ImageMarquee, edge-to-edge band) is active.
                     Option A (ImageGallery, enlarged mosaic) lives in `components/image-gallery.tsx`;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AdminSpeaker } from '@/app/admin/actions';
 import type { AdminProject } from '@/app/admin/project-actions';
 import type { AdminTimetableItem } from '@/app/admin/timetable-actions';
-import { emailsPurgedNotice, itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE, projectChangeNotice, projectDeletedNotice, submissionsNotice } from '@/components/admin/change-messages';
+import { emailsPurgedNotice, itemChangeNotice, itemCreatedNotice, itemDeletedNotice, speakerChangeNotice, speakerSavedNotice, STAGE_NAMES_NOTICE, projectChangeNotice, projectDeletedNotice, scoreClearedNotice, scoreSavedNotice, scoringSettingsNotice, submissionsNotice } from '@/components/admin/change-messages';
 
 const ada = (overrides: Partial<AdminSpeaker> = {}): AdminSpeaker => ({
     id: 'ada',
@@ -174,5 +174,27 @@ describe('project notices', () => {
         expect(emailsPurgedNotice(0).text).toBe('There were no contact emails to delete.');
         expect(emailsPurgedNotice(1).text).toBe('Deleted 1 contact email. The projects are untouched.');
         expect(emailsPurgedNotice(5).text).toBe('Deleted 5 contact emails. The projects are untouched.');
+    });
+});
+
+describe('scoring notices', () => {
+    const off = { open: false, leaderboardVisible: false };
+
+    it('confirm saving and taking back a judge’s scores, with the total to two decimals', () => {
+        expect(scoreSavedNotice('Notes', 4.2)).toEqual({ tone: 'success', text: 'Saved your scores for "Notes": 4.20 out of 5.' });
+        expect(scoreClearedNotice('Notes').text).toBe('Took back your scores for "Notes".');
+    });
+
+    it('announce opening and closing scoring', () => {
+        expect(scoringSettingsNotice(off, { ...off, open: true })).toEqual({ tone: 'success', text: 'Scoring is open: judges can score and change their scores.' });
+        expect(scoringSettingsNotice({ ...off, open: true }, off).text).toBe('Scoring is closed: scores can no longer be changed.');
+    });
+
+    it('announce the leaderboard going public, and warn when scoring is still open (it will keep moving)', () => {
+        expect(scoringSettingsNotice(off, { ...off, leaderboardVisible: true })).toEqual({ tone: 'success', text: 'The leaderboard is public now.' });
+        const live = scoringSettingsNotice({ ...off, open: true }, { open: true, leaderboardVisible: true });
+        expect(live.tone).toBe('warning');
+        expect(live.text).toMatch(/still open/);
+        expect(scoringSettingsNotice({ open: false, leaderboardVisible: true }, off).text).toBe('The leaderboard is hidden from the public again.');
     });
 });

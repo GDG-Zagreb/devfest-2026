@@ -10,6 +10,7 @@ import { CONTACTS, PROJECTS, SCREENSHOTS, deployUrlTaken, removeProject } from '
 import { hashEditToken, isEditToken, newEditToken, secretsMatch } from '@/lib/project-tokens';
 import { ProjectInputError, cleanProjectInput, deployKey, type ProjectInput } from '@/lib/project-validation';
 import { PROJECTS_CACHE_TAG, eventCodeConfigured, getSubmissionsOpen } from '@/lib/projects';
+import { LEADERBOARD_CACHE_TAG } from '@/lib/scoring';
 
 /**
  * Public actions of /submit: anyone with the event code may send a project, and the holder of a project's private
@@ -173,7 +174,9 @@ export async function updateMyProject(token: string, input: ProjectInput & { scr
         // It just left the gallery, so the cached list and the page must not keep showing it.
         if (wasLive) {
             updateTag(PROJECTS_CACHE_TAG);
+            updateTag(LEADERBOARD_CACHE_TAG);
             revalidatePath('/projects');
+            revalidatePath('/leaderboard');
         }
         return { wasLive };
     });
@@ -186,7 +189,9 @@ export async function withdrawMyProject(token: string): Promise<SubmitResult<nul
         await assertOpen();
         if (await removeProject(id)) {
             updateTag(PROJECTS_CACHE_TAG);
+            updateTag(LEADERBOARD_CACHE_TAG);
             revalidatePath('/projects');
+            revalidatePath('/leaderboard');
         }
         return null;
     });

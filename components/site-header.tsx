@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { ModeToggle } from '@/components/theme-toggle';
 import { siteConfig } from '@/config/site';
-import { MessagesSquare, Mic2, Lightbulb, Menu, ChevronDown, ExternalLink, Users, CalendarDays, type LucideIcon } from 'lucide-react';
+import { MessagesSquare, Mic2, Lightbulb, Menu, ChevronDown, ExternalLink, Users, CalendarDays, Dumbbell, Send, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { Button } from './ui/button';
 import Link from 'next/link';
 import {
@@ -25,6 +25,15 @@ export function SiteHeader() {
             label: 'Agenda',
             icon: CalendarDays,
         },
+    ];
+
+    // Every page of the site, listed in the menu (desktop dropdown and the mobile menu). Speakers and Agenda also stay
+    // as buttons in the bar on desktop (internalLinks above).
+    const menuLinks: Array<{ href: string; label: string; icon: LucideIcon }> = [
+        ...internalLinks,
+        { href: '/builders', label: 'Builders', icon: Dumbbell },
+        { href: '/submit', label: 'Submit', icon: Send },
+        { href: '/projects', label: 'Projects', icon: LayoutGrid },
     ];
 
     const externalLinks: Array<{ href: string; label: string; icon: LucideIcon; disabled?: boolean }> = [
@@ -107,6 +116,20 @@ export function SiteHeader() {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuLabel>Pages</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                {menuLinks.map((item) => {
+                                    const Icon = item.icon;
+                                    return (
+                                        <DropdownMenuItem key={item.label} asChild>
+                                            <Link href={item.href} className="flex items-center gap-x-2 cursor-pointer">
+                                                <Icon className='h-4 w-4' />
+                                                <span>{item.label}</span>
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    );
+                                })}
+                                <DropdownMenuSeparator />
                                 <DropdownMenuLabel>Get Involved</DropdownMenuLabel>
                                 <DropdownMenuSeparator />
                                 {externalLinks.map((item) => {
@@ -156,7 +179,7 @@ export function SiteHeader() {
                                 <DropdownMenuLabel>Navigation</DropdownMenuLabel>
                                 <DropdownMenuSeparator />
                                 {/* Internal Links */}
-                                {internalLinks.map((item) => {
+                                {menuLinks.map((item) => {
                                     const Icon = item.icon;
                                     return (
                                         <DropdownMenuItem key={item.label} asChild>

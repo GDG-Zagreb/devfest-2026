@@ -63,6 +63,7 @@ const NAV = [
     { href: '/admin/speakers', label: 'Speakers' },
     { href: '/admin/agenda', label: 'Agenda' },
     { href: '/admin/projects', label: 'Projects' },
+    { href: '/admin/scoring', label: 'Scoring' },
 ];
 
 /**

@@ -1,6 +1,6 @@
 # DevFest Croatia 2026 Website
 
-The official website for DevFest Croatia 2026 (organized by GDG Zagreb), built with [Next.js](https://nextjs.org/) (App Router), with a multi-year archive, an organizer admin and a public sessions API for the builder track.
+The official website for DevFest Croatia 2026 (organized by GDG Zagreb), built with [Next.js](https://nextjs.org/) (App Router), with a multi-year archive, an organizer admin and a public sessions API for the Builder stage.
 
 Event day: 5 December 2026, Zagreb.
 
@@ -72,7 +72,7 @@ Organizers manage speakers and the agenda at `/admin` (not linked from the navba
 
 ## 🛠️ Builder projects
 
-Attendees of the Builders track submit a project at `/submit` (name, title, short description, screenshot, GitHub repository, live demo link, email, plus the event code). Approved projects are listed at `/projects`, each with a QR code that opens its live demo.
+Attendees of the Builder stage submit a project at `/submit` (name, title, short description, screenshot, GitHub repository, live demo link, email, plus the event code). Approved projects are listed at `/projects`, each with a QR code that opens its live demo.
 
 - **Open it:** set `SUBMIT_CODE`, then switch *Accept submissions* on in `/admin/projects` (it starts closed). Announce the code at the venue; switch it off at the deadline.
 - **Generate the code:** attendees type it, so it is random but easy to read out. This prints one like `k7m2p-x9qwa` (10 characters, no look-alikes such as `0`/`o` or `1`/`l`; the server ignores letter case and spaces):
@@ -83,7 +83,9 @@ Attendees of the Builders track submit a project at `/submit` (name, title, shor
 
   Put it in `.env.local` and in the Vercel environment variables, then redeploy (a new value is only picked up by the next deployment). Never commit it.
 - **Review:** a submission is hidden until an organizer approves it (open both links first). The attendee gets a private edit link; an edit sends a live project back to review.
-- **Scoring:** *Export CSV* in `/admin/projects` gives title, builder, email and links for the rubric.
+- **Scoring:** judges are the organizers. In `/admin/scoring` each judge scores every approved project on five criteria (idea, technical quality, use of Google and AI, polish, demo), 1 to 5 each. A project's score is the average over the judges; judges see only their own scores while they score, and the Results section shows everyone's. The criteria and weights are in `lib/scoring-constants.ts`.
+- **Leaderboard:** `/leaderboard` shows the ranking (rank, project, average) and never a judge or a single judge's score. Two switches in `/admin/scoring`, both off at first: *Scoring is open* (judges can score and change their scores; close it when judging is done) and *The leaderboard is public* (asks to confirm, then it is live; it moves while scoring is open).
+- **Spreadsheet:** *Export CSV* in `/admin/projects` still gives title, builder, email and links.
 - **Emails:** only organizers see them, they are not part of any public output, and the notice on the form promises deletion 30 days after the event (by **4 January 2027**): use *Delete all emails* in `/admin/projects`.
 - **Abuse:** there is no rate limiter in the code. Add a Vercel Firewall rate-limit rule for `/submit`, and the submissions are capped at 200.
 

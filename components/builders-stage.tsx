@@ -16,7 +16,7 @@ const steps = [
   },
 ];
 
-export default function BuildersTrack() {
+export default function BuildersStage() {
   return (
     <section id="builders" className="scroll-mt-20 py-16">
       <div className="max-w-6xl mx-auto rounded-3xl border border-accent-red/30 bg-accent-red/5 p-6 md:p-10">
@@ -24,22 +24,22 @@ export default function BuildersTrack() {
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent-red/10 border border-accent-red/30">
             <Dumbbell className="w-5 h-5 text-accent-red" aria-hidden />
             <span className="text-sm font-semibold uppercase tracking-widest text-gray-800 dark:text-gray-200">
-              Builders Track
+              Builder Stage
             </span>
           </div>
 
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-gray-100">
-            Builders Track is coming to DevFest Croatia 2026!
+            Builder Stage is coming to DevFest Croatia 2026!
           </h2>
 
           <p className="text-lg text-gray-700 dark:text-gray-300">
-            Want to build, not just listen? The Builders Track brings hands-on
+            Want to build, not just listen? The Builder Stage brings hands-on
             challenges alongside the talks and workshops.
           </p>
 
           <p className="text-lg text-gray-700 dark:text-gray-300">
             Whether you are experimenting with AI-powered development or love a
-            good coding challenge, this track is for you.
+            good coding challenge, this stage is for you.
           </p>
 
           <Link

@@ -4,7 +4,7 @@ import { getStageNames, getTimetableRecords, itemOutcome, sortedStarts, speakerL
 import { CONFERENCE_DATE, type StageNames } from '@/lib/timetable-constants';
 
 /**
- * Conference Sessions API data layer (public, read-only, used by the builder track).
+ * Conference Sessions API data layer (public, read-only, used by the Builder stage).
  *
  * There is no separate sessions file: the sessions ARE the `session` items of the agenda that organizers edit in
  * /admin (Firestore `timetable` collection), joined with the speakers (Firestore `speakers`). Everything public
@@ -60,7 +60,7 @@ export type EventInfo = {
 };
 
 const EVENT: EventInfo = {
-    name: 'GDG DevFest Croatia 2026',
+    name: 'GDG DevFest Zagreb 2026',
     date: CONFERENCE_DATE,
     timezone: 'Europe/Zagreb',
 };

@@ -10,6 +10,7 @@ import { decodeScreenshot } from '@/lib/project-screenshot';
 import { CONTACTS, PROJECTS, SCREENSHOTS, deployUrlTaken, removeProject } from '@/lib/project-store';
 import { ProjectInputError, cleanProjectFields, cleanProjectInput, deployKey, type ProjectInput } from '@/lib/project-validation';
 import { PROJECTS_CACHE_TAG, SUBMISSIONS_CACHE_TAG, eventCodeConfigured } from '@/lib/projects';
+import { LEADERBOARD_CACHE_TAG } from '@/lib/scoring';
 
 /**
  * Organizer actions for submitted projects (/admin/projects). Auth (ID token + ADMIN_EMAILS allowlist) lives in
@@ -113,7 +114,10 @@ async function loadData(): Promise<ProjectsAdminData> {
 /** The gallery changed (or may have): expire the cached list and rebuild the page. */
 function expireGallery() {
     updateTag(PROJECTS_CACHE_TAG);
+    // Which projects are public decides which ones the leaderboard ranks.
+    updateTag(LEADERBOARD_CACHE_TAG);
     revalidatePath('/projects');
+    revalidatePath('/leaderboard');
 }
 
 function assertProjectId(id: unknown): asserts id is string {

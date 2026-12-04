@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 
 import { CodeBlock } from '@/components/builders/code-block';
 import { siteConfig } from '@/config/site';
@@ -6,7 +7,7 @@ import { siteConfig } from '@/config/site';
 export const metadata: Metadata = {
     title: 'Builders | DevFest Croatia 2026',
     description:
-        'Documentation for the DevFest Croatia 2026 Sessions API: all talks, workshops and pitches as JSON, for the builder track.',
+        'Documentation for the DevFest Croatia 2026 Sessions API: all talks, workshops and pitches as JSON, for the Builder stage.',
 };
 
 const BASE_URL = siteConfig.url;
@@ -52,7 +53,7 @@ const indent = (json: string) =>
         .join('\n');
 
 const event = `  "event": {
-    "name": "GDG DevFest Croatia 2026",
+    "name": "GDG DevFest Zagreb 2026",
     "date": "2026-12-05",
     "timezone": "Europe/Zagreb"
   },`;
@@ -98,6 +99,81 @@ const fields: Array<[string, string, string]> = [
 
 const inlineCode = 'rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em]';
 
+type Idea = { title: string; effort: 'Small' | 'Medium' | 'Large'; summary: ReactNode; google: string[] };
+
+const ideas: Idea[] = [
+    {
+        title: 'My DevFest planner',
+        effort: 'Medium',
+        summary: (
+            <>
+                Let people star sessions and see their own timeline. Warn when two starred sessions overlap, using{' '}
+                <code className={inlineCode}>startTime</code>, <code className={inlineCode}>endTime</code> and{' '}
+                <code className={inlineCode}>room</code>, and offer the <code className={inlineCode}>guidedStarts</code> of
+                sessions you can join at several points. Make it work offline as a PWA.
+            </>
+        ),
+        google: ['Firebase Auth (Google sign-in)', 'Firestore', 'Push reminders (FCM)', 'Add to Google Calendar links', 'Google Wallet pass'],
+    },
+    {
+        title: 'Ratings and feedback',
+        effort: 'Medium',
+        summary: (
+            <>
+                Let attendees rate and comment on sessions, keyed on the session <code className={inlineCode}>id</code>, with
+                one rating per signed-in person. Show each speaker a live summary of what people said.
+            </>
+        ),
+        google: ['Firebase Auth', 'Firestore', 'Gemini to summarise comments', 'Looker Studio dashboard'],
+    },
+    {
+        title: 'Ask DevFest, an AI concierge',
+        effort: 'Medium',
+        summary: (
+            <>
+                Chat or voice: &ldquo;I like Flutter and AI and have 45 minutes before lunch, what next?&rdquo; Give the model
+                the session list as context and let it build a schedule with function calling.
+            </>
+        ),
+        google: ['Gemini API or Vertex AI', 'Cloud Run', 'Speech-to-Text'],
+    },
+    {
+        title: 'Now and next screens',
+        effort: 'Small',
+        summary: (
+            <>
+                A page per stage for a venue screen: the current and next session, a countdown, the speaker photo from{' '}
+                <code className={inlineCode}>photoUrl</code> and a QR code to your rating page. Fetch the API about once a
+                minute.
+            </>
+        ),
+        google: ['Firebase Hosting', 'Chromecast or any TV browser'],
+    },
+    {
+        title: 'Seat tracker and check-in',
+        effort: 'Large',
+        summary: 'Scan a QR code on a room door to get live occupancy per stage, and per guided start. It answers the question every attendee has: is there still space?',
+        google: ['Firestore live counts', 'Chrome BarcodeDetector', 'BigQuery and Looker Studio'],
+    },
+    {
+        title: 'Share-card generator',
+        effort: 'Small',
+        summary: 'Turn a session title and the presenter photo into an "I\'m attending…" image with a link people can share.',
+        google: ['Imagen or Gemini for the artwork', 'Cloud Functions'],
+    },
+    {
+        title: 'Small helpers',
+        effort: 'Small',
+        summary: (
+            <>
+                Mirror the sessions into a Google Sheet and into Calendar events, or build a chat bot that answers{' '}
+                <code className={inlineCode}>/next</code>. Both fit in under an hour.
+            </>
+        ),
+        google: ['Apps Script', 'Google Chat'],
+    },
+];
+
 const Builders = () => (
     <section className='container mx-auto px-4 py-16'>
         <div className='mx-auto mb-12 max-w-3xl text-center'>
@@ -110,7 +186,10 @@ const Builders = () => (
             <p className='mt-4 text-muted-foreground'>
                 Every session at DevFest Croatia 2026 (talks, workshops and pitches) as JSON: titles,
                 descriptions, rooms, times and presenters. Use it to build your
-                builder-track app and let attendees rate the sessions.
+                Builder stage app and let attendees rate the sessions.{' '}
+                <a href='#ideas' className='font-semibold text-foreground underline underline-offset-4 hover:no-underline'>
+                    Need an idea?
+                </a>
             </p>
         </div>
 
@@ -266,6 +345,40 @@ const Builders = () => (
                         The API is read-only. Store ratings and comments in your own
                         backend.
                     </li>
+                </ul>
+            </div>
+
+            <div id='ideas' className='scroll-mt-20 space-y-4'>
+                <h2 className='text-2xl font-bold'>Ideas to build</h2>
+                <p className='text-muted-foreground'>
+                    Starting points for the Builder stage. The API only has the programme, so anything per person (stars,
+                    ratings, check-ins) needs your own backend; Firebase is the quickest. Small ideas fit in a short
+                    session, large ones are for a team.
+                </p>
+                <ul className='grid gap-4 sm:grid-cols-2'>
+                    {ideas.map((idea) => (
+                        <li key={idea.title} className='flex flex-col gap-3 rounded-xl border p-4'>
+                            <div className='flex items-start justify-between gap-3'>
+                                <h3 className='text-lg font-semibold leading-snug'>{idea.title}</h3>
+                                <span className='shrink-0 rounded-full border bg-muted px-2.5 py-0.5 text-xs font-medium'>
+                                    {idea.effort}
+                                </span>
+                            </div>
+                            <p className='text-sm text-muted-foreground'>{idea.summary}</p>
+                            <div className='mt-auto'>
+                                <p className='text-xs font-semibold uppercase tracking-widest text-muted-foreground'>
+                                    Google
+                                </p>
+                                <ul className='mt-1.5 flex flex-wrap gap-1.5'>
+                                    {idea.google.map((item) => (
+                                        <li key={item} className='rounded-md bg-muted px-2 py-0.5 text-xs'>
+                                            {item}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </li>
+                    ))}
                 </ul>
             </div>
         </div>

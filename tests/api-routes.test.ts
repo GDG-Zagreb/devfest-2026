@@ -34,7 +34,7 @@ describe('GET /api/sessions', () => {
         const body = await response.json();
 
         expect(response.status).toBe(200);
-        expect(body.event).toEqual({ name: 'GDG DevFest Croatia 2026', date: '2026-12-05', timezone: 'Europe/Zagreb' });
+        expect(body.event).toEqual({ name: 'GDG DevFest Zagreb 2026', date: '2026-12-05', timezone: 'Europe/Zagreb' });
         // Grace is embargoed, so her workshop is not in the list.
         expect(body.sessions.map((s: { id: string }) => s.id)).toEqual(['ses-000000000001']);
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');

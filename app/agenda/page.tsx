@@ -5,7 +5,7 @@ import { getPublicTimetable, getStageNames } from '@/lib/timetable';
 
 export const metadata: Metadata = {
     title: 'Agenda | DevFest Croatia 2026',
-    description: 'The timetable of DevFest Croatia 2026: talks, workshops and the Builders track on 5 December.',
+    description: 'The timetable of DevFest Croatia 2026: talks, workshops and the Builder stage on 5 December.',
 };
 
 // Items can be switched on over time (and speakers publish on a schedule), so re-render at most once a minute.

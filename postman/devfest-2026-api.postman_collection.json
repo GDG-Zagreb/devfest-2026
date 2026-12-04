@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "DevFest Croatia 2026 API",
-    "description": "Public, read-only, unauthenticated API of the DevFest Croatia 2026 site (GDG Zagreb), for the builder track.\n\n| Method | Path | Returns |\n| --- | --- | --- |\n| GET | /api/sessions | all published sessions (optional `type`) |\n| GET | /api/sessions/{id} | one session |\n| GET | /api/speaker-photos/{id} | a presenter photo (use the `photoUrl` of a presenter) |\n| OPTIONS | all of the above | CORS preflight |\n\nSessions are the published `session` items of the agenda organizers edit in /admin, joined with the speakers. Hidden or not yet revealed speakers and unpublished items never appear, so an empty list early on is normal. Ids are opaque (`ses-…`, `img-…`). Errors are always `{ \"error\": \"<message>\" }`. Responses are cached at the CDN for about 60 s.\n\nVariables: `baseUrl`, plus `sessionId` and `photoId`, which are filled in from the sessions list when empty. Every request has saved example responses.",
+    "description": "Public, read-only, unauthenticated API of the DevFest Croatia 2026 site (GDG Zagreb), for the Builder stage.\n\n| Method | Path | Returns |\n| --- | --- | --- |\n| GET | /api/sessions | all published sessions (optional `type`) |\n| GET | /api/sessions/{id} | one session |\n| GET | /api/speaker-photos/{id} | a presenter photo (use the `photoUrl` of a presenter) |\n| OPTIONS | all of the above | CORS preflight |\n\nSessions are the published `session` items of the agenda organizers edit in /admin, joined with the speakers. Hidden or not yet revealed speakers and unpublished items never appear, so an empty list early on is normal. Ids are opaque (`ses-…`, `img-…`). Errors are always `{ \"error\": \"<message>\" }`. Responses are cached at the CDN for about 60 s.\n\nVariables: `baseUrl`, plus `sessionId` and `photoId`, which are filled in from the sessions list when empty. Every request has saved example responses.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -45,7 +45,7 @@
                   "    s.presenters.forEach((p) => pm.expect(p).to.have.all.keys(['name', 'company', 'photoUrl']));",
                   "};",
                   "const body = pm.response.json();",
-                  "pm.test('Has the event block', () => pm.expect(body.event).to.eql({\"name\":\"GDG DevFest Croatia 2026\",\"date\":\"2026-12-05\",\"timezone\":\"Europe/Zagreb\"}));",
+                  "pm.test('Has the event block', () => pm.expect(body.event).to.eql({\"name\":\"GDG DevFest Zagreb 2026\",\"date\":\"2026-12-05\",\"timezone\":\"Europe/Zagreb\"}));",
                   "pm.test('sessions are well formed', () => { pm.expect(body.sessions).to.be.an('array'); body.sessions.forEach(checkSession); });",
                   "pm.test('Sessions are in chronological order', () => { const t = body.sessions.map((s) => Date.parse(s.startTime)); pm.expect(t).to.eql([...t].sort((a, b) => a - b)); });",
                   "const type = pm.request.url.query.get('type');",
@@ -134,7 +134,7 @@
                   "value": "public, s-maxage=60, stale-while-revalidate=300"
                 }
               ],
-              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Croatia 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": [\n    {\n      \"id\": \"ses-3fa9c27b01de\",\n      \"type\": \"talk\",\n      \"title\": \"Gemini in production: what nobody told us\",\n      \"description\": \"Lessons from our first year running Gemini in production.\",\n      \"room\": \"Talks\",\n      \"startTime\": \"2026-12-05T10:15:00+01:00\",\n      \"endTime\": \"2026-12-05T10:45:00+01:00\",\n      \"guidedStarts\": [],\n      \"presenters\": [\n        {\n          \"name\": \"Ana Anić\",\n          \"company\": \"Firma d.o.o.\",\n          \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n        }\n      ]\n    }\n  ]\n}"
+              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Zagreb 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": [\n    {\n      \"id\": \"ses-3fa9c27b01de\",\n      \"type\": \"talk\",\n      \"title\": \"Gemini in production: what nobody told us\",\n      \"description\": \"Lessons from our first year running Gemini in production.\",\n      \"room\": \"Talks\",\n      \"startTime\": \"2026-12-05T10:15:00+01:00\",\n      \"endTime\": \"2026-12-05T10:45:00+01:00\",\n      \"guidedStarts\": [],\n      \"presenters\": [\n        {\n          \"name\": \"Ana Anić\",\n          \"company\": \"Firma d.o.o.\",\n          \"photoUrl\": \"https://www.devfesthr.com/api/speaker-photos/img-9b1e44d0a7c2?v=1795873451827\"\n        }\n      ]\n    }\n  ]\n}"
             },
             {
               "name": "200 OK · ?type=workshop with none published",
@@ -182,7 +182,7 @@
                   "value": "public, s-maxage=60, stale-while-revalidate=300"
                 }
               ],
-              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Croatia 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": []\n}"
+              "body": "{\n  \"event\": {\n    \"name\": \"GDG DevFest Zagreb 2026\",\n    \"date\": \"2026-12-05\",\n    \"timezone\": \"Europe/Zagreb\"\n  },\n  \"sessions\": []\n}"
             },
             {
               "name": "400 Bad Request · ?type=keynote",

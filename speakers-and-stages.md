@@ -99,7 +99,7 @@ The single source of truth for all speaker information:
 
 ## Sessions (2026) and the Sessions API
 
-The 2026 schedule is the Firestore agenda (the `timetable` collection, edited in `/admin/agenda`). There is no separate sessions file: the published `session` items of the agenda, joined with the speakers, feed a public, read-only JSON API (the builder track builds apps on it):
+The 2026 schedule is the Firestore agenda (the `timetable` collection, edited in `/admin/agenda`). There is no separate sessions file: the published `session` items of the agenda, joined with the speakers, feed a public, read-only JSON API (the Builder stage builds apps on it):
 
 | Endpoint | Returns |
 | --- | --- |

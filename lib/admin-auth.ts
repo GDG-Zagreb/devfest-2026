@@ -54,13 +54,18 @@ export async function requireAdmin(idToken: unknown): Promise<string> {
     return email;
 }
 
-export async function guard<T>(idToken: unknown, run: () => Promise<T>): Promise<ActionResult<T>> {
+/** Like `guard`, and also gives the action the verified email of whoever is calling (a judge is identified by it). */
+export async function guardAs<T>(idToken: unknown, run: (email: string) => Promise<T>): Promise<ActionResult<T>> {
     try {
-        await requireAdmin(idToken);
-        return { ok: true, data: await run() };
+        const email = await requireAdmin(idToken);
+        return { ok: true, data: await run(email) };
     } catch (error) {
         if (error instanceof AdminError) return { ok: false, error: error.message };
         console.error('Admin action failed:', error);
         return { ok: false, error: 'Something went wrong. Try again.' };
     }
+}
+
+export async function guard<T>(idToken: unknown, run: () => Promise<T>): Promise<ActionResult<T>> {
+    return guardAs(idToken, () => run());
 }

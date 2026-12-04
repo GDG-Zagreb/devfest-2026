@@ -7,6 +7,8 @@ export const PROJECTS = 'projects';
 /** The private contact email of each project, under the same id. Kept apart so the public read can never include it. */
 export const CONTACTS = 'projectContacts';
 export const SCREENSHOTS = 'projectScreenshots';
+/** The judges' scores, one document per judge and project. Organizers only; never part of a public read. */
+export const SCORES = 'projectScores';
 
 /** True when another project already uses this deploy link (case and a trailing slash do not count). */
 export async function deployUrlTaken(url: string, exceptId?: string): Promise<boolean> {
@@ -31,8 +33,12 @@ export async function removeProject(id: string): Promise<boolean> {
     const data = existing.data();
     if (!data) return false;
 
+    // A deleted project takes its scores with it, so no score is left behind for a project that no longer exists.
+    const scores = await db.collection(SCORES).where('projectId', '==', id).get();
+
     const batch = db.batch();
     batch.delete(ref);
+    for (const score of scores.docs) batch.delete(db.collection(SCORES).doc(score.id));
     batch.delete(db.collection(CONTACTS).doc(id));
     if (typeof data.screenshotId === 'string') batch.delete(db.collection(SCREENSHOTS).doc(data.screenshotId));
     await batch.commit();

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-// Public, read-only, unauthenticated API: any origin may read it (builder-track apps run in the browser).
+// Public, read-only, unauthenticated API: any origin may read it (Builder stage apps run in the browser).
 const API_HEADERS = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',

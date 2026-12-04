@@ -1,6 +1,7 @@
 import type { AdminSpeaker } from '@/app/admin/actions';
 import type { AdminProject } from '@/app/admin/project-actions';
 import type { AdminTimetableItem } from '@/app/admin/timetable-actions';
+import type { ScoringSettings } from '@/lib/scoring';
 import { formatZagreb } from '@/lib/zagreb-time';
 
 /**
@@ -151,3 +152,27 @@ export const emailsPurgedNotice = (deleted: number): Notice => ({
     tone: 'success',
     text: deleted === 0 ? 'There were no contact emails to delete.' : `Deleted ${deleted} contact ${plural(deleted, 'email', 'emails')}. The projects are untouched.`,
 });
+
+/** A judge saved scores for a project (`total` is their weighted total, 1 to 5). */
+export const scoreSavedNotice = (title: string, total: number): Notice => ({
+    tone: 'success',
+    text: `Saved your scores for "${title}": ${total.toFixed(2)} out of 5.`,
+});
+
+export const scoreClearedNotice = (title: string): Notice => ({ tone: 'success', text: `Took back your scores for "${title}".` });
+
+/** Scoring was opened or closed, or the public leaderboard was shown or hidden. */
+export function scoringSettingsNotice(before: ScoringSettings | undefined, after: ScoringSettings): Notice {
+    const parts: string[] = [];
+    let tone: Notice['tone'] = 'success';
+    if (before?.open !== after.open) parts.push(after.open ? 'Scoring is open: judges can score and change their scores.' : 'Scoring is closed: scores can no longer be changed.');
+    if (before?.leaderboardVisible !== after.leaderboardVisible) {
+        if (after.leaderboardVisible) {
+            parts.push(after.open ? 'The leaderboard is public now. Scoring is still open, so it will move as judges score.' : 'The leaderboard is public now.');
+            if (after.open) tone = 'warning';
+        } else {
+            parts.push('The leaderboard is hidden from the public again.');
+        }
+    }
+    return { tone, text: parts.join(' ') || 'Nothing changed.' };
+}
